@@ -12,12 +12,15 @@ import {
   deleteDoc,
   doc,
   FieldPath,
+  type Firestore,
   getDoc,
   increment,
   setDoc,
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
+
+import { joinListWith } from '../../src/data/join';
 
 let env: RulesTestEnvironment;
 
@@ -47,6 +50,7 @@ beforeEach(async () => {
   });
 });
 
+const fs = (uid: string) => db(uid) as unknown as Firestore;
 const db = (uid: string) => env.authenticatedContext(uid).firestore();
 
 describe('Firestore-Regeln', () => {
@@ -117,6 +121,22 @@ describe('Firestore-Regeln', () => {
     await assertSucceeds(updateDoc(doc(db('alice'), 'lists/l1'), { inviteCode: 'NEUERCODE' }));
     await assertFails(join('eve', CODE));
     await assertSucceeds(join('eve', 'NEUERCODE'));
+  });
+
+  it('joinList: Ersteller öffnet eigenen Link ohne Fehler', async () => {
+    await expect(joinListWith(fs('alice'), 'l1', 'alice', CODE)).resolves.toBeUndefined();
+  });
+
+  it('joinList: Mitglied von vor renewInvite ohne Fehler', async () => {
+    await assertSucceeds(join('bob2', CODE));
+    await assertSucceeds(updateDoc(doc(db('alice'), 'lists/l1'), { inviteCode: 'NEUERCODE' }));
+    await expect(joinListWith(fs('bob2'), 'l1', 'bob2', CODE)).resolves.toBeUndefined();
+  });
+
+  it('joinList: Fremder tritt mit Code bei, mit falschem Code nicht', async () => {
+    await expect(joinListWith(fs('eve'), 'l1', 'eve', 'falsch')).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(joinListWith(fs('eve'), 'l1', 'eve', CODE)).resolves.toBeUndefined();
+    await assertSucceeds(getDoc(doc(db('eve'), 'lists/l1')));
   });
 
   it('Mitglied kann joinCodes nicht ändern', async () => {

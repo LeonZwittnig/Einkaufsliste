@@ -1,10 +1,8 @@
 import {
   arrayRemove,
-  arrayUnion,
   collection,
   deleteField,
   doc,
-  FieldPath,
   getDoc,
   getDocs,
   onSnapshot,
@@ -19,6 +17,7 @@ import { db } from '../firebase';
 import { newInviteCode } from '../lib/invite';
 import type { ShoppingList } from '../lib/types';
 import { toList } from './convert';
+import { joinListWith } from './join';
 
 const START_STORES = ['Billa', 'Billa Plus', 'Spar', 'Hofer', 'Lidl', 'Penny', 'Bipa', 'DM'];
 
@@ -87,11 +86,8 @@ export async function leaveList(id: string, uid: string): Promise<void> {
   await updateDoc(listRef(id), { memberIds: arrayRemove(uid) });
 }
 
-/** Beitritt: blind schreiben (Nicht-Mitglieder dürfen nicht lesen), danach lesen. */
-export async function joinList(id: string, uid: string, code: string): Promise<void> {
-  await updateDoc(listRef(id), 'memberIds', arrayUnion(uid), new FieldPath('joinCodes', uid), code);
-  await getDoc(listRef(id));
-}
+export const joinList = (id: string, uid: string, code: string): Promise<void> =>
+  joinListWith(db, id, uid, code);
 
 export async function renewInvite(id: string): Promise<string> {
   const code = newInviteCode();
