@@ -1,7 +1,8 @@
 import { useAuth } from '../auth';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clearChecked, deleteItem, restoreItem, setChecked, setStarred, subscribeItems } from '../data/items';
-import { subscribeList } from '../data/lists';
+import { renewInvite, subscribeList } from '../data/lists';
+import { buildJoinUrl } from '../lib/invite';
 import { arrangeItems, storesInUse } from '../lib/arrange';
 import { topProducts } from '../lib/products';
 import type { Item, ShoppingList, SortMode } from '../lib/types';
@@ -10,6 +11,7 @@ import { ItemRow } from './ItemRow';
 import { ItemSheet } from './ItemSheet';
 import { notifyError } from './notify';
 import { Snackbar } from './Snackbar';
+import { Sheet } from './Sheet';
 import { SortMenu } from './SortMenu';
 import { StoreFilter } from './StoreFilter';
 
@@ -40,11 +42,15 @@ export function ListScreen({ listId }: Props) {
   const [store, setStore] = useState<string | null>(null);
   const [doneOpen, setDoneOpen] = useState(false);
   const [undo, setUndo] = useState<{ item: Item; key: number } | null>(null);
+  const [info, setInfo] = useState<{ text: string; key: number } | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     setSort(loadSort(listId));
     setStore(null);
     setUndo(null);
+    setInfo(null);
+    setMoreOpen(false);
     setSheet(null);
     setList(null);
     setItems(null);
@@ -78,6 +84,37 @@ export function ListScreen({ listId }: Props) {
   const arranged = useMemo(() => arrangeItems(items ?? [], sort, activeStore), [items, sort, activeStore]);
   const quick = useMemo(() => (list ? topProducts(list.products) : []), [list]);
   const dismissUndo = useCallback(() => setUndo(null), []);
+  const dismissInfo = useCallback(() => setInfo(null), []);
+  const showInfo = (text: string) => setInfo({ text, key: Date.now() });
+
+  const share = async () => {
+    if (!list) return;
+    const url = buildJoinUrl(location.origin + location.pathname, list.id, list.inviteCode);
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: list.name, text: `Einkaufsliste „${list.name}“`, url });
+      } catch (e) {
+        // Abbruch durch die Person ist kein Fehler.
+        if ((e as { name?: string }).name !== 'AbortError') notifyError('Teilen fehlgeschlagen', e);
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      showInfo('Link kopiert');
+    } catch (e) {
+      notifyError('Link konnte nicht kopiert werden', e);
+    }
+  };
+  const renew = () => {
+    if (!list) return;
+    if (!confirm('Link erneuern? Der alte Link funktioniert dann nicht mehr.')) return;
+    setMoreOpen(false);
+    // Offline-first: nicht auf den Server warten.
+    renewInvite(list.id).catch(fail);
+    showInfo('Neuer Link erstellt');
+  };
+  const isOwner = !!list && !!user && list.ownerId === user.uid;
 
   const doDelete = (item: Item): Promise<unknown> => {
     const key = Date.now();
@@ -112,9 +149,14 @@ export function ListScreen({ listId }: Props) {
         </button>
         <h1>{list?.name ?? ''}</h1>
         <SortMenu mode={sort} onChange={changeSort} />
-        <button className="icon-btn share-btn" aria-label="Teilen">
+        <button className="icon-btn share-btn" aria-label="Teilen" disabled={!list} onClick={() => void share()}>
           ⤴
         </button>
+        {isOwner && (
+          <button className="icon-btn more-btn" aria-label="Mehr" onClick={() => setMoreOpen(true)}>
+            ⋯
+          </button>
+        )}
       </header>
       <StoreFilter stores={stores} selected={activeStore} onSelect={setStore} />
 
@@ -196,6 +238,16 @@ export function ListScreen({ listId }: Props) {
           onDelete={(i) => void doDelete(i).catch(() => undefined)}
         />
       )}
+
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Liste">
+        <div className="menu">
+          <button className="menu-item" onClick={renew}>
+            Link erneuern
+          </button>
+        </div>
+      </Sheet>
+
+      {info && !undo && <Snackbar key={info.key} message={info.text} onDismiss={dismissInfo} />}
 
       {undo && (
         <Snackbar

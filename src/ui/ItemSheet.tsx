@@ -41,7 +41,7 @@ function Form({ list, uid, item, prefillProduct, onClose, onDelete }: Props) {
   const [to, setTo] = useState<IsoDate | undefined>(item?.validTo);
   const [price, setPrice] = useState(item?.price ?? '');
   const [note, setNote] = useState(item?.note ?? '');
-  const [showSuggest, setShowSuggest] = useState(true);
+  const [showSuggest, setShowSuggest] = useState(!item && !prefillProduct);
   const [calendar, setCalendar] = useState(false);
   const [storesOpen, setStoresOpen] = useState(false);
 
@@ -209,7 +209,13 @@ function Form({ list, uid, item, prefillProduct, onClose, onDelete }: Props) {
           onClose={() => setCalendar(false)}
         />
       )}
-      <StoresEditor open={storesOpen} listId={list.id} stores={list.stores} onClose={() => setStoresOpen(false)} />
+      <StoresEditor
+        open={storesOpen}
+        listId={list.id}
+        stores={list.stores}
+        onClose={() => setStoresOpen(false)}
+        onRenamed={(o, n) => setStore((s) => (s === o ? n : s))}
+      />
     </>
   );
 }

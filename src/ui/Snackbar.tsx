@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 
 interface Props {
   message: string;
-  actionLabel: string;
-  onAction(): void;
+  actionLabel?: string;
+  onAction?(): void;
   onDismiss(): void;
   durationMs?: number;
 }
@@ -16,7 +16,7 @@ export function Snackbar({ message, actionLabel, onAction, onDismiss, durationMs
   return (
     <div className="snackbar" role="status">
       <span>{message}</span>
-      <button onClick={onAction}>{actionLabel}</button>
+      {actionLabel && <button onClick={onAction}>{actionLabel}</button>}
     </div>
   );
 }

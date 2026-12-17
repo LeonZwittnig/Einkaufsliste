@@ -9,19 +9,20 @@ interface Props {
   listId: string;
   stores: string[];
   onClose(): void;
+  onRenamed?(oldName: string, newName: string): void;
 }
 
 const fail = (e: unknown) => notifyError(undefined, e);
 
-export function StoresEditor({ open, listId, stores, onClose }: Props) {
+export function StoresEditor({ open, listId, stores, onClose, onRenamed }: Props) {
   return (
     <Sheet open={open} onClose={onClose} title="Geschäfte bearbeiten">
-      <Editor listId={listId} stores={stores} onClose={onClose} />
+      <Editor listId={listId} stores={stores} onClose={onClose} onRenamed={onRenamed} />
     </Sheet>
   );
 }
 
-function Editor({ listId, stores, onClose }: Omit<Props, 'open'>) {
+function Editor({ listId, stores, onClose, onRenamed }: Omit<Props, 'open'>) {
   const [newName, setNewName] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ old: string; value: string } | null>(null);
@@ -49,6 +50,7 @@ function Editor({ listId, stores, onClose }: Omit<Props, 'open'>) {
     const err = checkStoreName(v, stores, editing.old);
     if (err) return setEditError(err);
     renameStore(listId, editing.old, v).catch(fail);
+    onRenamed?.(editing.old, v);
     setEditing(null);
     setEditError(null);
   };

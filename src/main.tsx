@@ -2,24 +2,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { AuthProvider, useAuth } from './auth';
-import { navigate, useHashRoute } from './router';
+import { useHashRoute } from './router';
 import { ErrorToast } from './ui/notify';
 import { HomeScreen } from './ui/HomeScreen';
+import { JoinScreen } from './ui/JoinScreen';
 import { ListScreen } from './ui/ListScreen';
 import { LoginScreen } from './ui/LoginScreen';
-
-function Placeholder({ text }: { text: string }) {
-  return (
-    <div className="screen">
-      <header className="topbar">
-        <button className="icon-btn" aria-label="Zurück" onClick={() => navigate('#/')}>
-          ‹
-        </button>
-        <h1>{text}</h1>
-      </header>
-    </div>
-  );
-}
 
 function Routes() {
   const { user, loading } = useAuth();
@@ -36,7 +24,7 @@ function Routes() {
     case 'list':
       return <ListScreen key={route.id} listId={route.id} />;
     case 'join':
-      return <Placeholder text="Beitreten …" />; // Task 9
+      return <JoinScreen key={`${route.listId}/${route.code}`} listId={route.listId} code={route.code} />;
     default:
       return <HomeScreen />;
   }
