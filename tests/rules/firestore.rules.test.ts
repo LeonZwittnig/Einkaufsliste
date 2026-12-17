@@ -11,7 +11,9 @@ import {
   arrayUnion,
   deleteDoc,
   doc,
+  collection,
   FieldPath,
+  getDocs,
   type Firestore,
   getDoc,
   increment,
@@ -203,5 +205,13 @@ describe('Firestore-Regeln', () => {
     await assertFails(setDoc(doc(d, 'lists/n3'), { ...base, ownerId: 'carol', memberIds: ['carol', 'alice'] }));
     await assertFails(setDoc(doc(d, 'lists/n4'), { ...base, ownerId: 'carol', memberIds: ['alice'] }));
     await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'lists/n5'), base));
+  });
+  it('Nicht existierende Liste und deren Einträge sind für Angemeldete lesbar, fremde Listen nicht', async () => {
+    const d = db('carol');
+    await assertSucceeds(getDoc(doc(d, 'lists/gibtesnicht')));
+    await assertSucceeds(getDocs(collection(d, 'lists/gibtesnicht/items')));
+    await assertFails(getDoc(doc(d, 'lists/l1')));
+    await assertFails(getDocs(collection(d, 'lists/l1/items')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'lists/gibtesnicht')));
   });
 });

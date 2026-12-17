@@ -123,6 +123,7 @@ export function ListScreen({ listId }: Props) {
       fail(e);
       setUndo((u) => (u?.key === key ? null : u));
     });
+    setInfo(null);
     setUndo({ item, key });
     return p;
   };

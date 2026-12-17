@@ -23,3 +23,5 @@ jobs:
       - run: TZ=America/New_York npx vitest run dates
       - run: npm run test:rules
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
