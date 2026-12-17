@@ -61,7 +61,7 @@ Die Sicherheitsregeln musst du nicht eingeben. Sie kommen aus dem Repository und
 
 ## 5. Hosting
 
-Du musst nichts klicken. Schritt 2 hat Hosting schon eingerichtet. Die App erscheint beim ersten Veröffentlichen (Schritt 8).
+Du musst nichts klicken. Schritt 2 hat Hosting schon eingerichtet. Die App erscheint beim ersten Veröffentlichen (Schritt 9).
 
 ## 6. Dienstkonto-Schlüssel erzeugen
 
@@ -72,9 +72,20 @@ Du musst nichts klicken. Schritt 2 hat Hosting schon eingerichtet. Die App ersch
 5. Klicke auf „Schlüssel generieren".
 6. Der Browser lädt eine JSON-Datei herunter.
 
-> **Warnung:** Die Datei ist geheim. Sie gibt Zugriff auf dein Projekt. Committe sie nie. Sende sie niemandem. Lösche sie nach Schritt 7.
+> **Warnung:** Die Datei ist geheim. Sie gibt Zugriff auf dein Projekt. Committe sie nie. Sende sie niemandem. Lösche sie nach Schritt 8.
 
-## 7. GitHub einrichten
+## 7. Rolle für das Dienstkonto vergeben
+
+Der Schlüssel aus Schritt 6 hat vielleicht zu wenige Rechte. Gib ihm die Rolle „Firebase Admin".
+
+1. Öffne `https://console.cloud.google.com/iam-admin/iam?project=<projekt-id>`.
+2. Suche das Konto `firebase-adminsdk-…@<projekt-id>.iam.gserviceaccount.com`.
+3. Klicke beim Konto auf das Stift-Symbol („Hauptkonto bearbeiten").
+4. Klicke auf „Weitere Rolle hinzufügen".
+5. Wähle „Firebase Admin" (`roles/firebase.admin`).
+6. Klicke auf „Speichern".
+
+## 8. GitHub einrichten
 
 Öffne das Repository `LeonZwittnig/Einkaufsliste` auf GitHub.
 
@@ -108,17 +119,18 @@ Du musst nichts klicken. Schritt 2 hat Hosting schon eingerichtet. Die App ersch
 
 Ersetze `<projekt-id>` durch deine echte Projekt-ID. Beispiel: `einkaufsliste-leon.web.app`.
 
-## 8. Veröffentlichen
+## 9. Veröffentlichen
 
 1. Führe den Code auf dem Zweig `main` zusammen (Merge oder Push).
 2. Öffne auf GitHub den Tab „Actions".
 3. Wähle den Lauf „Deploy".
 4. Warte auf das grüne Häkchen.
-5. Öffne `https://<projekt-id>.web.app`.
+5. Öffne den Lauf. Prüfe: Es steht kein Hinweis „Secret FIREBASE_SERVICE_ACCOUNT fehlt. Deploy wird übersprungen.". Ein übersprungener Lauf zeigt auch ein grünes Häkchen.
+6. Öffne `https://<projekt-id>.web.app`.
 
 Ohne neuen Push: Öffne „Actions" → „Deploy" → „Run workflow" → „Run workflow".
 
-## 9. App auf dem Handy
+## 10. App auf dem Handy
 
 **Android (Chrome):**
 
@@ -146,11 +158,13 @@ Die App auf dem Home-Bildschirm hat einen eigenen Speicher. Melde dich darum in 
 3. Wähle „WhatsApp".
 4. Sende den Link an deine Freundin.
 
-## 10. Fehlerbehebung
+## 11. Fehlerbehebung
 
 | Problem | Lösung |
 | --- | --- |
 | Anmeldung schlägt fehl | Prüfe `VITE_FIREBASE_AUTH_DOMAIN`. Der Wert muss `<projekt-id>.web.app` sein. Prüfe die autorisierten Domains (Schritt 3). |
-| Deploy-Job wird übersprungen | Das Secret `FIREBASE_SERVICE_ACCOUNT` fehlt oder ist leer. Lege es an (Schritt 7). |
-| Leere weiße Seite | Eine Variable fehlt. Prüfe alle sechs Variablen (Schritt 7). Starte danach „Run workflow". |
+| Deploy-Job wird übersprungen | Das Secret `FIREBASE_SERVICE_ACCOUNT` fehlt oder ist leer. Lege es an (Schritt 8). |
+| Leere weiße Seite | Eine Variable fehlt. Prüfe alle sechs Variablen (Schritt 8). Starte danach „Run workflow". |
+| Deploy bricht mit „permission denied" oder „403" ab | Prüfe die Rolle in Schritt 7. Die Fehlermeldung nennt die fehlende Berechtigung. |
+| Lauf bricht mit „Variable … fehlt" ab | Lege die genannte Variable an (Schritt 8). Starte „Run workflow". |
 | Deploy-Job schlägt fehl | Öffne den Lauf unter „Actions". Lies die rote Meldung. Prüfe `FIREBASE_PROJECT_ID`. |
