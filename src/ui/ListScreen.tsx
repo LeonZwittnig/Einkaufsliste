@@ -44,6 +44,7 @@ export function ListScreen({ listId }: Props) {
   const [undo, setUndo] = useState<{ item: Item; key: number } | null>(null);
   const [info, setInfo] = useState<{ text: string; key: number } | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [slow, setSlow] = useState(false);
 
   useEffect(() => {
     setSort(loadSort(listId));
@@ -65,6 +66,15 @@ export function ListScreen({ listId }: Props) {
     [listId],
   );
   useEffect(() => subscribeItems(listId, setItems), [listId]);
+
+  // Offline und Liste nicht im Cache: nach 8 s Hinweis statt endlosem Spinner (Abo läuft weiter).
+  const loaded = list !== null;
+  useEffect(() => {
+    setSlow(false);
+    if (loaded) return;
+    const t = window.setTimeout(() => setSlow(true), 8000);
+    return () => window.clearTimeout(t);
+  }, [listId, loaded]);
 
   const changeSort = (m: SortMode) => {
     setSort(m);
@@ -162,7 +172,14 @@ export function ListScreen({ listId }: Props) {
       <StoreFilter stores={stores} selected={activeStore} onSelect={setStore} />
 
       <main className="content list-content">
-        {items === null || list === null ? (
+        {list === null && slow ? (
+          <div className="empty">
+            <p>Liste nicht verfügbar. Keine Verbindung?</p>
+            <button className="btn-secondary" onClick={() => navigate('#/')}>
+              Zum Startbildschirm
+            </button>
+          </div>
+        ) : items === null || list === null ? (
           <div className="spinner" aria-label="Lädt" />
         ) : (
           <>

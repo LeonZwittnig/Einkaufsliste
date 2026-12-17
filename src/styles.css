@@ -81,7 +81,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
 .sheet { background: var(--card); width: 100%; max-width: 560px; border-radius: 16px 16px 0 0; padding: 8px 16px 0; max-height: 90dvh; overflow-y: auto; }
-.sheet::after { content: ''; display: block; height: 8px; }
+.sheet::after { content: ''; display: block; height: calc(8px + env(safe-area-inset-bottom)); }
+.sheet:has(.form-actions)::after { height: 8px; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
 .sheet-head h2 { font-size: 18px; }
 .form { display: flex; flex-direction: column; gap: 16px; padding-top: 8px; }

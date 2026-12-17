@@ -113,3 +113,11 @@ test('Produkt mit Punkt zweimal anlegen ergibt Chip ohne Fehler', async ({ page 
   await expect(page.getByText(/fehlgeschlagen/)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('Untere Schaltfläche eines normalen Sheets endet über dem Bildschirmrand', async ({ page }) => {
+  await page.getByRole('button', { name: 'Sortierung' }).click();
+  const last = page.getByRole('dialog', { name: 'Sortierung' }).getByRole('radio').last();
+  const box = (await last.boundingBox())!;
+  const vh = await page.evaluate(() => innerHeight);
+  expect(box.y + box.height).toBeLessThanOrEqual(vh - 8);
+});
