@@ -34,13 +34,7 @@ function Routes() {
   if (!user) return <LoginScreen />;
   switch (route.name) {
     case 'list':
-      return (
-        <ListScreen
-          key={route.id}
-          listId={route.id}
-          onOpenItem={(item, prefill) => console.info('onOpenItem (Task 8)', item, prefill)}
-        />
-      );
+      return <ListScreen key={route.id} listId={route.id} />;
     case 'join':
       return <Placeholder text="Beitreten …" />; // Task 9
     default:

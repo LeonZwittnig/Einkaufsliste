@@ -8,7 +8,8 @@ interface Props {
   onOpen(item: Item): void;
   onToggleChecked(item: Item): void;
   onToggleStar(item: Item): void;
-  onDelete(item: Item): void;
+  /** Gibt optional ein Promise zurück; bei Ablehnung springt die Zeile zurück. */
+  onDelete(item: Item): Promise<unknown> | void;
 }
 
 export function ItemRow({ item, onOpen, onToggleChecked, onToggleStar, onDelete }: Props) {
@@ -58,7 +59,10 @@ export function ItemRow({ item, onOpen, onToggleChecked, onToggleStar, onDelete 
     setSettling(true);
     if (!cancelled && swipeShouldDelete(finalDx, width)) {
       setDx(-width);
-      onDelete(item);
+      Promise.resolve(onDelete(item)).catch(() => {
+        setSettling(true);
+        setDx(0);
+      });
     } else {
       setDx(0);
     }

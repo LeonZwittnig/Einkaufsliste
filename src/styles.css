@@ -131,3 +131,46 @@ button:disabled { opacity: 0.5; cursor: default; }
 .add-btn { display: block; width: calc(100% - 32px); margin: 4px 16px 0; min-height: 52px; border-radius: 26px; background: var(--accent); color: #fff; font-size: 17px; font-weight: 600; }
 .snackbar { position: fixed; left: 16px; right: 16px; bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #111827; color: #fff; padding: 4px 8px 4px 16px; border-radius: 8px; min-height: 48px; }
 .snackbar button { min-height: 44px; padding: 0 12px; color: #93c5fd; font-weight: 600; }
+
+/* Eintrag-Formular */
+.item-form { gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; position: relative; }
+.field-label { font-size: 13px; font-weight: 600; color: #6b7280; }
+select.text-input { appearance: auto; }
+.date-field { text-align: left; }
+.unit-row { display: flex; gap: 8px; margin-top: 4px; }
+.unit-btn { padding: 0; min-width: 52px; flex: 1; border-radius: 10px; }
+.suggest { list-style: none; margin: 0; padding: 0; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #fff; }
+.suggest-item { display: block; width: 100%; min-height: 44px; padding: 0 12px; text-align: left; border-bottom: 1px solid #f0ebdf; }
+.suggest li:last-child .suggest-item { border-bottom: 0; }
+.form-actions { display: flex; gap: 12px; }
+.form-actions .btn-primary { flex: 1; }
+.field-error { color: var(--expired); font-size: 14px; }
+
+/* Kalender */
+.picker-body { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.quick-range { display: flex; gap: 8px; }
+.quick-btn { flex: 1; padding: 0; font-weight: 600; }
+.cal-nav { display: flex; align-items: center; justify-content: space-between; }
+.cal-title { font-weight: 600; font-size: 17px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; text-align: center; }
+.cal-head { font-size: 13px; color: #6b7280; font-weight: 600; }
+.cal-day { min-height: 44px; font-size: 16px; border: 2px solid transparent; border-radius: 0; }
+.cal-day.in-range { background: #dbeafe; }
+.cal-day.edge { background: var(--accent); color: #fff; border-radius: 22px; }
+.cal-day.today { border-color: var(--accent); border-radius: 22px; }
+.cal-summary { text-align: center; color: #374151; min-height: 24px; }
+.cal-actions { display: flex; gap: 12px; }
+.cal-actions .btn-primary { flex: 1; }
+
+/* Geschäfte bearbeiten */
+.store-list { list-style: none; margin: 0; padding: 0; }
+.store-row { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid #f0ebdf; flex-wrap: wrap; }
+.store-name { flex: 1; min-height: 44px; text-align: left; font-size: 17px; }
+.store-row .icon-btn { font-size: 22px; }
+.store-row .del { color: var(--expired); }
+.store-edit { display: flex; align-items: center; gap: 4px; width: 100%; flex-wrap: wrap; }
+.store-edit .text-input { flex: 1; width: auto; min-width: 0; }
+.store-add { display: flex; gap: 8px; }
+.store-add .text-input { flex: 1; width: auto; min-width: 0; }
+.store-add .btn-primary { padding: 0 16px; flex: none; }

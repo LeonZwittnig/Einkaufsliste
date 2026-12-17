@@ -1,3 +1,4 @@
+import { useAuth } from '../auth';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clearChecked, deleteItem, restoreItem, setChecked, setStarred, subscribeItems } from '../data/items';
 import { subscribeList } from '../data/lists';
@@ -6,6 +7,7 @@ import { topProducts } from '../lib/products';
 import type { Item, ShoppingList, SortMode } from '../lib/types';
 import { navigate } from '../router';
 import { ItemRow } from './ItemRow';
+import { ItemSheet } from './ItemSheet';
 import { notifyError } from './notify';
 import { Snackbar } from './Snackbar';
 import { SortMenu } from './SortMenu';
@@ -13,7 +15,6 @@ import { StoreFilter } from './StoreFilter';
 
 interface Props {
   listId: string;
-  onOpenItem(item: Item | null, prefillProduct?: string): void;
 }
 
 const isSort = (v: unknown): v is SortMode => v === 'order' || v === 'store' || v === 'expiry';
@@ -29,7 +30,10 @@ function loadSort(listId: string): SortMode {
 
 const fail = (e: unknown) => notifyError(undefined, e);
 
-export function ListScreen({ listId, onOpenItem }: Props) {
+export function ListScreen({ listId }: Props) {
+  const { user } = useAuth();
+  const [sheet, setSheet] = useState<{ item: Item | null; prefill?: string } | null>(null);
+  const onOpenItem = (item: Item | null, prefill?: string) => setSheet({ item, prefill });
   const [list, setList] = useState<ShoppingList | null>(null);
   const [items, setItems] = useState<Item[] | null>(null);
   const [sort, setSort] = useState<SortMode>(() => loadSort(listId));
@@ -41,6 +45,7 @@ export function ListScreen({ listId, onOpenItem }: Props) {
     setSort(loadSort(listId));
     setStore(null);
     setUndo(null);
+    setSheet(null);
     setList(null);
     setItems(null);
   }, [listId]);
@@ -66,14 +71,23 @@ export function ListScreen({ listId, onOpenItem }: Props) {
 
   const stores = useMemo(() => storesInUse(items ?? []), [items]);
   // Gewählter Filter verschwunden (z. B. letzter Eintrag erledigt): Filter zurücksetzen.
-  const activeStore = store !== null && stores.includes(store) ? store : null;
+  const activeStore = stores.length >= 2 && store !== null && stores.includes(store) ? store : null;
+  useEffect(() => {
+    if (store !== null && activeStore === null) setStore(null);
+  }, [store, activeStore]);
   const arranged = useMemo(() => arrangeItems(items ?? [], sort, activeStore), [items, sort, activeStore]);
   const quick = useMemo(() => (list ? topProducts(list.products) : []), [list]);
   const dismissUndo = useCallback(() => setUndo(null), []);
 
-  const doDelete = (item: Item) => {
-    deleteItem(listId, item).catch(fail);
-    setUndo({ item, key: Date.now() });
+  const doDelete = (item: Item): Promise<unknown> => {
+    const key = Date.now();
+    const p = deleteItem(listId, item);
+    p.catch((e) => {
+      fail(e);
+      setUndo((u) => (u?.key === key ? null : u));
+    });
+    setUndo({ item, key });
+    return p;
   };
   const doRestore = () => {
     if (!undo) return;
@@ -170,6 +184,18 @@ export function ListScreen({ listId, onOpenItem }: Props) {
           ＋ Eintrag hinzufügen
         </button>
       </footer>
+
+      {sheet && list && user && (
+        <ItemSheet
+          open
+          list={list}
+          uid={user.uid}
+          item={sheet.item}
+          prefillProduct={sheet.prefill}
+          onClose={() => setSheet(null)}
+          onDelete={(i) => void doDelete(i).catch(() => undefined)}
+        />
+      )}
 
       {undo && (
         <Snackbar
