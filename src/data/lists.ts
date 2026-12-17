@@ -4,6 +4,7 @@ import {
   collection,
   deleteField,
   doc,
+  FieldPath,
   getDoc,
   getDocs,
   onSnapshot,
@@ -25,7 +26,14 @@ const listRef = (id: string) => doc(db, 'lists', id);
 
 export function subscribeMyLists(uid: string, cb: (lists: ShoppingList[]) => void): Unsubscribe {
   const q = query(collection(db, 'lists'), where('memberIds', 'array-contains', uid));
-  return onSnapshot(q, (snap) => cb(snap.docs.map(toList).sort((a, b) => a.createdAt - b.createdAt)));
+  return onSnapshot(
+    q,
+    (snap) => cb(snap.docs.map(toList).sort((a, b) => a.createdAt - b.createdAt)),
+    (err) => {
+      console.warn('subscribeMyLists', err);
+      cb([]);
+    },
+  );
 }
 
 export function subscribeList(id: string, cb: (list: ShoppingList | null) => void): Unsubscribe {
@@ -58,8 +66,11 @@ export async function updateListMeta(
   id: string,
   patch: Partial<Pick<ShoppingList, 'name' | 'emoji' | 'color'>>,
 ): Promise<void> {
-  const clean = { ...patch };
-  if (clean.name !== undefined) clean.name = clean.name.trim();
+  const clean: Record<string, string> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (v !== undefined) clean[k] = k === 'name' ? v.trim() : v;
+  }
+  if (Object.keys(clean).length === 0) return;
   await updateDoc(listRef(id), clean);
 }
 
@@ -78,7 +89,7 @@ export async function leaveList(id: string, uid: string): Promise<void> {
 
 /** Beitritt: blind schreiben (Nicht-Mitglieder dürfen nicht lesen), danach lesen. */
 export async function joinList(id: string, uid: string, code: string): Promise<void> {
-  await updateDoc(listRef(id), { memberIds: arrayUnion(uid), joinCode: code });
+  await updateDoc(listRef(id), 'memberIds', arrayUnion(uid), new FieldPath('joinCodes', uid), code);
   await getDoc(listRef(id));
 }
 

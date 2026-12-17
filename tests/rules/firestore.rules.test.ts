@@ -70,28 +70,58 @@ describe('Firestore-Regeln', () => {
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'lists/l1')));
   });
 
+  const CODE = listData.inviteCode;
+  const join = (uid: string, code: string | null, extra: Record<string, unknown> = {}, member = uid) => {
+    const args: unknown[] = ['memberIds', arrayUnion(member)];
+    if (code !== null) args.push(new FieldPath('joinCodes', uid), code);
+    for (const [k, v] of Object.entries(extra)) args.push(k, v);
+    const [f, v, ...rest] = args;
+    return updateDoc(doc(db(uid), 'lists/l1'), f as string, v, ...rest);
+  };
+
   it('Fremder tritt mit richtigem Code bei', async () => {
-    const d = db('eve');
-    await assertSucceeds(
-      updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('eve'), joinCode: listData.inviteCode }),
-    );
-    await assertSucceeds(getDoc(doc(d, 'lists/l1')));
+    await assertSucceeds(join('eve', CODE));
+    await assertSucceeds(getDoc(doc(db('eve'), 'lists/l1')));
   });
 
-  it('Fremder mit falschem Code scheitert', async () => {
-    const d = db('eve');
-    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('eve'), joinCode: 'falsch' }));
-    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('eve') }));
+  it('Fremder mit falschem oder fehlendem Code scheitert', async () => {
+    await assertFails(join('eve', 'falsch'));
+    await assertFails(join('eve', null));
   });
 
   it('Fremder kann beim Beitritt keine fremde uid hinzufügen und kein anderes Feld ändern', async () => {
-    const d = db('eve');
-    const joinCode = listData.inviteCode;
-    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('mallory'), joinCode }));
-    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('eve', 'mallory'), joinCode }));
-    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('eve'), joinCode, name: 'Hack' }));
-    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('eve'), joinCode, ownerId: 'eve' }));
-    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: ['eve'], joinCode }));
+    await assertFails(join('eve', CODE, {}, 'mallory'));
+    await assertFails(updateDoc(doc(db('eve'), 'lists/l1'), 'memberIds', arrayUnion('eve', 'mallory'), new FieldPath('joinCodes', 'eve'), CODE));
+    await assertFails(join('eve', CODE, { name: 'Hack' }));
+    await assertFails(join('eve', CODE, { ownerId: 'eve' }));
+    await assertFails(updateDoc(doc(db('eve'), 'lists/l1'), 'memberIds', ['eve'], new FieldPath('joinCodes', 'eve'), CODE));
+  });
+
+  it('Nach einem Beitritt kommt niemand ohne Code hinein (Regression)', async () => {
+    await assertSucceeds(join('bob2', CODE));
+    await assertFails(join('eve', null));
+  });
+
+  it('Beitritt mit joinCodes-Eintrag für eine fremde uid scheitert', async () => {
+    await assertSucceeds(join('bob2', CODE));
+    await assertFails(
+      updateDoc(doc(db('eve'), 'lists/l1'), 'memberIds', arrayUnion('eve'), new FieldPath('joinCodes', 'bob2'), CODE),
+    );
+    await assertFails(
+      updateDoc(doc(db('eve'), 'lists/l1'), 'memberIds', arrayUnion('eve'), new FieldPath('joinCodes', 'eve'), CODE, new FieldPath('joinCodes', 'zed'), CODE),
+    );
+  });
+
+  it('Nach renewInvite scheitert Beitritt mit altem Code, trotz altem joinCodes-Eintrag', async () => {
+    await assertSucceeds(join('bob2', CODE));
+    await assertSucceeds(updateDoc(doc(db('alice'), 'lists/l1'), { inviteCode: 'NEUERCODE' }));
+    await assertFails(join('eve', CODE));
+    await assertSucceeds(join('eve', 'NEUERCODE'));
+  });
+
+  it('Mitglied kann joinCodes nicht ändern', async () => {
+    await assertFails(updateDoc(doc(db('bob'), 'lists/l1'), new FieldPath('joinCodes', 'eve'), CODE));
+    await assertFails(updateDoc(doc(db('alice'), 'lists/l1'), new FieldPath('joinCodes', 'eve'), CODE));
   });
 
   it('Mitglied kann Liste nicht löschen, ownerId und inviteCode nicht ändern', async () => {

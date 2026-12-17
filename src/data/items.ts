@@ -28,12 +28,24 @@ function trimmedOrUndefined(v: string | undefined): string | undefined {
   return t ? t : undefined;
 }
 
+function checkedFields(checked: boolean) {
+  return { checked, checkedAt: checked ? serverTimestamp() : deleteField() };
+}
+
 export function subscribeItems(listId: string, cb: (items: Item[]) => void): Unsubscribe {
-  return onSnapshot(itemsCol(listId), (snap) => cb(snap.docs.map(toItem)));
+  return onSnapshot(
+    itemsCol(listId),
+    (snap) => cb(snap.docs.map(toItem)),
+    (err) => {
+      console.warn('subscribeItems', err);
+      cb([]);
+    },
+  );
 }
 
 export async function addItem(listId: string, uid: string, data: NewItem): Promise<void> {
   const name = data.product.trim();
+  if (!name) throw new Error('Produkt fehlt');
   const ref = doc(itemsCol(listId));
   const payload: Record<string, unknown> = {
     product: name,
@@ -79,7 +91,7 @@ export async function updateItem(listId: string, id: string, patch: Partial<Item
     }
   }
   if (patch.starred !== undefined) out.starred = patch.starred;
-  if (patch.checked !== undefined) out.checked = patch.checked;
+  if (patch.checked !== undefined) Object.assign(out, checkedFields(patch.checked));
   if (Object.keys(out).length === 0) return;
   const batch = writeBatch(db);
   batch.update(itemRef(listId, id), out);
@@ -88,10 +100,7 @@ export async function updateItem(listId: string, id: string, patch: Partial<Item
 
 export async function setChecked(listId: string, id: string, checked: boolean): Promise<void> {
   const batch = writeBatch(db);
-  batch.update(itemRef(listId, id), {
-    checked,
-    checkedAt: checked ? serverTimestamp() : deleteField(),
-  });
+  batch.update(itemRef(listId, id), checkedFields(checked));
   await batch.commit();
 }
 
@@ -102,12 +111,11 @@ export async function setStarred(listId: string, id: string, starred: boolean): 
 }
 
 /** Löscht den Eintrag und gibt ihn für „Rückgängig“ zurück. */
-export async function deleteItem(listId: string, item: Item | string): Promise<Item> {
-  const id = typeof item === 'string' ? item : item.id;
+export async function deleteItem(listId: string, item: Item): Promise<Item> {
   const batch = writeBatch(db);
-  batch.delete(itemRef(listId, id));
+  batch.delete(itemRef(listId, item.id));
   await batch.commit();
-  return typeof item === 'string' ? ({ id } as Item) : item;
+  return item;
 }
 
 /** Stellt einen gelöschten Eintrag mit gleicher ID und Originalzeit wieder her (Zähler bleibt unverändert). */

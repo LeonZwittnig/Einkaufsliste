@@ -24,11 +24,11 @@ service cloud.firestore {
         // Mitglied: alles ausser ownerId, inviteCode, memberIds
         (isMember()
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['name', 'emoji', 'color', 'stores', 'products', 'joinCode']))
+               .hasOnly(['name', 'emoji', 'color', 'stores', 'products']))
         // Ersteller darf zusaetzlich den Einladungscode erneuern
         || (isOwner()
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['name', 'emoji', 'color', 'stores', 'products', 'joinCode', 'inviteCode']))
+               .hasOnly(['name', 'emoji', 'color', 'stores', 'products', 'inviteCode']))
         // Mitglied (nicht Ersteller) entfernt nur sich selbst
         || (isMember() && !isOwner()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
@@ -36,10 +36,12 @@ service cloud.firestore {
           && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1)
         // Beitritt per Einladungscode
         || (request.auth != null && !isMember()
-          && request.resource.data.joinCode == resource.data.inviteCode
+          && request.resource.data.joinCodes[request.auth.uid] == resource.data.inviteCode
+          && request.resource.data.get('joinCodes', {}).diff(resource.data.get('joinCodes', {}))
+               .affectedKeys().hasOnly([request.auth.uid])
           && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([request.auth.uid].toSet())
           && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'joinCode']));
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'joinCodes']));
 
       match /items/{itemId} {
         function isListMember() {
