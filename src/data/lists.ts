@@ -10,6 +10,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  waitForPendingWrites,
   where,
   writeBatch,
   type Unsubscribe,
@@ -36,12 +37,38 @@ export function subscribeMyLists(uid: string, cb: (lists: ShoppingList[]) => voi
   );
 }
 
+/**
+ * Eine eben lokal angelegte Liste kann vom Server zunächst mit permission-denied abgelehnt werden
+ * (das Schreiben ist noch nicht angekommen); der Listener ist dann beendet. Deshalb: auf
+ * ausstehende Schreibvorgänge warten und einmal neu abonnieren. Nur ein zweites Verweigern oder ein
+ * vom Server bestätigtes „existiert nicht“ meldet null (-> Startbildschirm).
+ */
 export function subscribeList(id: string, cb: (list: ShoppingList | null) => void): Unsubscribe {
-  return onSnapshot(
-    listRef(id),
-    (snap) => cb(snap.exists() ? toList(snap) : null),
-    () => cb(null),
-  );
+  let unsub: Unsubscribe = () => undefined;
+  let cancelled = false;
+  const attach = (retry: boolean) => {
+    unsub = onSnapshot(
+      listRef(id),
+      (snap) => {
+        if (snap.exists()) cb(toList(snap));
+        else if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) cb(null);
+      },
+      (err) => {
+        if (retry && (err as { code?: string }).code === 'permission-denied') {
+          waitForPendingWrites(db)
+            .catch(() => undefined)
+            .then(() => {
+              if (!cancelled) attach(false);
+            });
+        } else cb(null);
+      },
+    );
+  };
+  attach(true);
+  return () => {
+    cancelled = true;
+    unsub();
+  };
 }
 
 /**

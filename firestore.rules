@@ -12,8 +12,8 @@ service cloud.firestore {
     }
 
     match /lists/{listId} {
-      // Nicht existierende Liste: lesbar (leer). Sonst scheitert das Abonnieren einer eben
-      // lokal angelegten Liste, bevor der Server sie hat, endgültig mit permission-denied.
+      // Nicht existierende Liste: lesbar (verrät nur, dass es sie nicht gibt). Abfragen/Auflisten
+      // bleiben Mitgliedern vorbehalten, da Queries die Regel pro Ergebnis-Dokument prüfen.
       allow read: if request.auth != null && (resource == null || isMember());
 
       allow create: if request.auth != null
@@ -50,12 +50,7 @@ service cloud.firestore {
           return request.auth != null
             && request.auth.uid in get(/databases/$(database)/documents/lists/$(listId)).data.memberIds;
         }
-        function listExists() {
-          return exists(/databases/$(database)/documents/lists/$(listId));
-        }
-        // Lesen auch, solange die Liste serverseitig noch nicht existiert (siehe oben).
-        allow read: if request.auth != null && (!listExists() || isListMember());
-        allow write: if isListMember();
+        allow read, write: if isListMember();
       }
     }
   }

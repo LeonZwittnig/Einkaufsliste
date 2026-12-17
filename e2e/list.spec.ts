@@ -9,6 +9,19 @@ test.beforeEach(async ({ page }) => {
 
 const rows = (page: import('@playwright/test').Page) => page.locator('.item-row');
 
+test('Speichern ist beim Öffnen des Eintragsformulars sichtbar', async ({ page }) => {
+  // Kopfzeile der Liste darf die Seite nicht verbreitern (sonst wächst der mobile Viewport).
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: /Eintrag hinzufügen/ }).click();
+  await expect(page.getByRole('button', { name: 'Speichern' })).toBeInViewport();
+});
+
+test('Neue Liste öffnet die Liste ohne Rücksprung', async ({ page }) => {
+  await page.waitForTimeout(2000);
+  expect(await page.evaluate(() => location.hash)).toMatch(/^#\/liste\//);
+  await expect(page.getByRole('heading', { name: 'Wocheneinkauf' })).toBeVisible();
+});
+
 test('Eintrag mit Geschäft, Menge und Schnellwahl Fr – Sa', async ({ page }) => {
   await page.getByRole('button', { name: /Eintrag hinzufügen/ }).click();
   await page.locator('select').selectOption('Hofer');

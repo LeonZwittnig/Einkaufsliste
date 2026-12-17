@@ -12,6 +12,9 @@ import {
   deleteDoc,
   doc,
   collection,
+  collectionGroup,
+  query,
+  where,
   FieldPath,
   getDocs,
   type Firestore,
@@ -206,12 +209,25 @@ describe('Firestore-Regeln', () => {
     await assertFails(setDoc(doc(d, 'lists/n4'), { ...base, ownerId: 'carol', memberIds: ['alice'] }));
     await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'lists/n5'), base));
   });
-  it('Nicht existierende Liste und deren Einträge sind für Angemeldete lesbar, fremde Listen nicht', async () => {
+  it('Nicht existierende Liste ist lesbar, ihre (verwaisten) Einträge und Fremdes nicht', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'lists/gone/items/o1'), { product: 'Waise', checked: false });
+    });
     const d = db('carol');
     await assertSucceeds(getDoc(doc(d, 'lists/gibtesnicht')));
-    await assertSucceeds(getDocs(collection(d, 'lists/gibtesnicht/items')));
     await assertFails(getDoc(doc(d, 'lists/l1')));
-    await assertFails(getDocs(collection(d, 'lists/l1/items')));
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'lists/gibtesnicht')));
+    // Verwaiste Einträge einer nicht mehr existierenden Liste
+    await assertFails(getDoc(doc(d, 'lists/gone/items/o1')));
+    await assertFails(getDocs(collection(d, 'lists/gone/items')));
+    await assertFails(getDocs(collection(d, 'lists/l1/items')));
+  });
+
+  it('Auflisten und Abfragen fremder Listen sind verboten', async () => {
+    const d = db('carol');
+    await assertFails(getDocs(collection(d, 'lists')));
+    await assertFails(getDocs(query(collection(d, 'lists'), where('ownerId', '==', 'alice'))));
+    await assertFails(getDocs(query(collection(d, 'lists'), where('memberIds', 'array-contains', 'alice'))));
+    await assertFails(getDocs(collectionGroup(d, 'items')));
   });
 });

@@ -1,3 +1,6 @@
+// Vor allem anderen: „heute“ in Node (quickRange/todayIso der Tests) muss zur Browser-Zeitzone passen.
+process.env.TZ = 'Europe/Vienna';
+
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
@@ -9,7 +12,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: [['list']],
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: 'http://localhost:5174',
     trace: 'off',
     screenshot: 'only-on-failure',
     locale: 'de-AT',
@@ -23,9 +26,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npx vite --mode emulator --port 5173 --strictPort',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
+    command: 'npx vite --mode emulator --port 5174 --strictPort',
+    url: 'http://localhost:5174',
+    // Nie einen laufenden Dev-Server wiederverwenden: er könnte auf das echte Backend zeigen.
+    reuseExistingServer: false,
     timeout: 60_000,
   },
 });

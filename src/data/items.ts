@@ -8,6 +8,7 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  waitForPendingWrites,
   where,
   writeBatch,
   type Unsubscribe,
@@ -33,14 +34,32 @@ function checkedFields(checked: boolean) {
 }
 
 export function subscribeItems(listId: string, cb: (items: Item[]) => void): Unsubscribe {
-  return onSnapshot(
-    itemsCol(listId),
-    (snap) => cb(snap.docs.map(toItem)),
-    (err) => {
-      console.warn('subscribeItems', err);
-      cb([]);
-    },
-  );
+  let unsub: Unsubscribe = () => undefined;
+  let cancelled = false;
+  const attach = (retry: boolean) => {
+    unsub = onSnapshot(
+      itemsCol(listId),
+      (snap) => cb(snap.docs.map(toItem)),
+      (err) => {
+        // Liste lokal eben angelegt, Server kennt sie noch nicht: abwarten und einmal neu abonnieren.
+        if (retry && (err as { code?: string }).code === 'permission-denied') {
+          waitForPendingWrites(db)
+            .catch(() => undefined)
+            .then(() => {
+              if (!cancelled) attach(false);
+            });
+          return;
+        }
+        console.warn('subscribeItems', err);
+        cb([]);
+      },
+    );
+  };
+  attach(true);
+  return () => {
+    cancelled = true;
+    unsub();
+  };
 }
 
 export async function addItem(listId: string, uid: string, data: NewItem): Promise<void> {

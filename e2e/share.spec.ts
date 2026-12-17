@@ -42,7 +42,6 @@ test('Teilen, Beitreten, Sync, Rechte, Löschen', async ({ browser }, testInfo) 
   const row = B.locator('.list-row', { hasText: 'Gemeinsam' });
   await expect(row).toBeVisible();
   await expect(row.getByLabel('geteilt')).toBeVisible();
-  await row.dispatchEvent('contextmenu');
   await row.hover();
   await B.mouse.down();
   await B.waitForTimeout(700);

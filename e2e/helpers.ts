@@ -14,8 +14,14 @@ export async function signInAs(page: Page, name: string): Promise<void> {
     .slice(2, 8)}@example.com`;
   await page.evaluate(
     async ({ email, name }) => {
+      // Abhängigkeit: Vite (Dev-Modus) liefert das vorgebündelte Firebase-Auth-Modul unter diesem
+      // Pfad aus; dasselbe Modul, das die App benutzt, damit die Anmeldung in ihrer Auth-Instanz landet.
       const path = '/node_modules/.vite/deps/firebase_auth.js';
       const m = await import(/* @vite-ignore */ path);
+      const projectId = m.getAuth().app.options.projectId;
+      if (projectId !== 'demo-einkaufsliste') {
+        throw new Error(`E2E-Abbruch: App zeigt auf Projekt "${projectId}", erwartet "demo-einkaufsliste" (Emulator).`);
+      }
       const cred = await m.createUserWithEmailAndPassword(m.getAuth(), email, 'secret123');
       await m.updateProfile(cred.user, { displayName: name });
     },
@@ -51,11 +57,6 @@ export async function addItem(page: Page, product: string, opts: { store?: strin
   await expect(page.locator('.item-row', { hasText: product }).first()).toBeVisible();
 }
 
-/**
- * „Speichern“ im Eintragsformular. Auf kurzen Bildschirmen (iPhone 14: 664 px) verschiebt Playwrights
- * Scroll-Logik das Sheet so, dass ein echter Klick vom Notiz-Feld abgefangen wird; der Click-Event
- * wird deshalb direkt auf der Schaltfläche ausgelöst.
- */
 export async function saveItem(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Speichern' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Speichern' }).click();
 }
