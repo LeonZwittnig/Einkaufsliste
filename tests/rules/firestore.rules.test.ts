@@ -1,0 +1,157 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, describe, it, expect } from 'vitest';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  arrayRemove,
+  arrayUnion,
+  deleteDoc,
+  doc,
+  FieldPath,
+  getDoc,
+  increment,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+
+let env: RulesTestEnvironment;
+
+const listData = {
+  name: 'Wocheneinkauf',
+  emoji: '🛒',
+  color: '#2563eb',
+  ownerId: 'alice',
+  memberIds: ['alice', 'bob'],
+  inviteCode: 'CODE1234567890123456AB',
+  stores: ['Billa'],
+  products: {},
+};
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-einkaufsliste',
+    firestore: { rules: readFileSync('firestore.rules', 'utf8') },
+  });
+});
+afterAll(() => env.cleanup());
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'lists/l1'), listData);
+    await setDoc(doc(ctx.firestore(), 'lists/l1/items/i1'), { product: 'Milch', checked: false });
+  });
+});
+
+const db = (uid: string) => env.authenticatedContext(uid).firestore();
+
+describe('Firestore-Regeln', () => {
+  it('Mitglied liest und schreibt Liste und Einträge', async () => {
+    const d = db('bob');
+    await assertSucceeds(getDoc(doc(d, 'lists/l1')));
+    await assertSucceeds(updateDoc(doc(d, 'lists/l1'), { name: 'Neu', stores: ['Spar'] }));
+    await assertSucceeds(getDoc(doc(d, 'lists/l1/items/i1')));
+    await assertSucceeds(setDoc(doc(d, 'lists/l1/items/i2'), { product: 'Brot' }));
+    await assertSucceeds(updateDoc(doc(d, 'lists/l1/items/i2'), { checked: true }));
+    await assertSucceeds(deleteDoc(doc(d, 'lists/l1/items/i2')));
+  });
+
+  it('Fremder kann Liste und Einträge weder lesen noch schreiben', async () => {
+    const d = db('eve');
+    await assertFails(getDoc(doc(d, 'lists/l1')));
+    await assertFails(updateDoc(doc(d, 'lists/l1'), { name: 'X' }));
+    await assertFails(getDoc(doc(d, 'lists/l1/items/i1')));
+    await assertFails(setDoc(doc(d, 'lists/l1/items/i9'), { product: 'X' }));
+    await assertFails(deleteDoc(doc(d, 'lists/l1/items/i1')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'lists/l1')));
+  });
+
+  it('Fremder tritt mit richtigem Code bei', async () => {
+    const d = db('eve');
+    await assertSucceeds(
+      updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('eve'), joinCode: listData.inviteCode }),
+    );
+    await assertSucceeds(getDoc(doc(d, 'lists/l1')));
+  });
+
+  it('Fremder mit falschem Code scheitert', async () => {
+    const d = db('eve');
+    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('eve'), joinCode: 'falsch' }));
+    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('eve') }));
+  });
+
+  it('Fremder kann beim Beitritt keine fremde uid hinzufügen und kein anderes Feld ändern', async () => {
+    const d = db('eve');
+    const joinCode = listData.inviteCode;
+    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('mallory'), joinCode }));
+    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('eve', 'mallory'), joinCode }));
+    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('eve'), joinCode, name: 'Hack' }));
+    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('eve'), joinCode, ownerId: 'eve' }));
+    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: ['eve'], joinCode }));
+  });
+
+  it('Mitglied kann Liste nicht löschen, ownerId und inviteCode nicht ändern', async () => {
+    const d = db('bob');
+    await assertFails(deleteDoc(doc(d, 'lists/l1')));
+    await assertFails(updateDoc(doc(d, 'lists/l1'), { ownerId: 'bob' }));
+    await assertFails(updateDoc(doc(d, 'lists/l1'), { inviteCode: 'NEU' }));
+    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayUnion('eve') }));
+    await assertFails(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayRemove('alice') }));
+  });
+
+  it('Ersteller löscht Liste und erneuert inviteCode', async () => {
+    const d = db('alice');
+    await assertSucceeds(updateDoc(doc(d, 'lists/l1'), { inviteCode: 'NEUERCODE' }));
+    await assertSucceeds(deleteDoc(doc(d, 'lists/l1')));
+  });
+
+  it('Ersteller löscht Liste samt Einträgen in einem Batch', async () => {
+    const d = db('alice');
+    const batch = writeBatch(d);
+    batch.delete(doc(d, 'lists/l1/items/i1'));
+    batch.delete(doc(d, 'lists/l1'));
+    await assertSucceeds(batch.commit());
+  });
+
+  it('Mitglied entfernt nur sich selbst aus memberIds', async () => {
+    const d = db('bob');
+    await assertSucceeds(updateDoc(doc(d, 'lists/l1'), { memberIds: arrayRemove('bob') }));
+  });
+
+  it('Ersteller kann nicht per Verlassen aussteigen', async () => {
+    await assertFails(updateDoc(doc(db('alice'), 'lists/l1'), { memberIds: arrayRemove('alice') }));
+  });
+
+  it('Produktzähler: zwei Mitglieder erhöhen "1.5 l milch" per increment → count == 2', async () => {
+    const key = '1.5 l milch';
+    for (const uid of ['alice', 'bob']) {
+      await assertSucceeds(
+        updateDoc(
+          doc(db(uid), 'lists/l1'),
+          new FieldPath('products', key, 'name'),
+          '1.5 l Milch',
+          new FieldPath('products', key, 'count'),
+          increment(1),
+        ),
+      );
+    }
+    const snap = await assertSucceeds(getDoc(doc(db('alice'), 'lists/l1')));
+    const products = snap.data()!.products;
+    expect(products[key].count).toBe(2);
+    expect(products['1']).toBeUndefined();
+  });
+
+  it('Liste anlegen nur mit ownerId == auth.uid und memberIds == [auth.uid]', async () => {
+    const d = db('carol');
+    const base = { ...listData };
+    await assertSucceeds(setDoc(doc(d, 'lists/n1'), { ...base, ownerId: 'carol', memberIds: ['carol'] }));
+    await assertFails(setDoc(doc(d, 'lists/n2'), { ...base, ownerId: 'alice', memberIds: ['carol'] }));
+    await assertFails(setDoc(doc(d, 'lists/n3'), { ...base, ownerId: 'carol', memberIds: ['carol', 'alice'] }));
+    await assertFails(setDoc(doc(d, 'lists/n4'), { ...base, ownerId: 'carol', memberIds: ['alice'] }));
+    await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'lists/n5'), base));
+  });
+});

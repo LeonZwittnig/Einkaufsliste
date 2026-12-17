@@ -1,0 +1,106 @@
+import {
+  arrayRemove,
+  arrayUnion,
+  collection,
+  deleteField,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  updateDoc,
+  where,
+  writeBatch,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import { db } from '../firebase';
+import { newInviteCode } from '../lib/invite';
+import type { ShoppingList } from '../lib/types';
+import { toList } from './convert';
+
+const START_STORES = ['Billa', 'Billa Plus', 'Spar', 'Hofer', 'Lidl', 'Penny', 'Bipa', 'DM'];
+
+const listRef = (id: string) => doc(db, 'lists', id);
+
+export function subscribeMyLists(uid: string, cb: (lists: ShoppingList[]) => void): Unsubscribe {
+  const q = query(collection(db, 'lists'), where('memberIds', 'array-contains', uid));
+  return onSnapshot(q, (snap) => cb(snap.docs.map(toList).sort((a, b) => a.createdAt - b.createdAt)));
+}
+
+export function subscribeList(id: string, cb: (list: ShoppingList | null) => void): Unsubscribe {
+  return onSnapshot(
+    listRef(id),
+    (snap) => cb(snap.exists() ? toList(snap) : null),
+    () => cb(null),
+  );
+}
+
+export async function createList(uid: string, name: string, emoji: string, color: string): Promise<string> {
+  const ref = doc(collection(db, 'lists'));
+  const batch = writeBatch(db);
+  batch.set(ref, {
+    name: name.trim(),
+    emoji,
+    color,
+    ownerId: uid,
+    memberIds: [uid],
+    inviteCode: newInviteCode(),
+    stores: START_STORES,
+    products: {},
+    createdAt: serverTimestamp(),
+  });
+  await batch.commit();
+  return ref.id;
+}
+
+export async function updateListMeta(
+  id: string,
+  patch: Partial<Pick<ShoppingList, 'name' | 'emoji' | 'color'>>,
+): Promise<void> {
+  const clean = { ...patch };
+  if (clean.name !== undefined) clean.name = clean.name.trim();
+  await updateDoc(listRef(id), clean);
+}
+
+/** Löscht alle Einträge und die Liste in einem Batch. */
+export async function deleteList(id: string): Promise<void> {
+  const items = await getDocs(collection(db, 'lists', id, 'items'));
+  const batch = writeBatch(db);
+  items.forEach((d) => batch.delete(d.ref));
+  batch.delete(listRef(id));
+  await batch.commit();
+}
+
+export async function leaveList(id: string, uid: string): Promise<void> {
+  await updateDoc(listRef(id), { memberIds: arrayRemove(uid) });
+}
+
+/** Beitritt: blind schreiben (Nicht-Mitglieder dürfen nicht lesen), danach lesen. */
+export async function joinList(id: string, uid: string, code: string): Promise<void> {
+  await updateDoc(listRef(id), { memberIds: arrayUnion(uid), joinCode: code });
+  await getDoc(listRef(id));
+}
+
+export async function renewInvite(id: string): Promise<string> {
+  const code = newInviteCode();
+  await updateDoc(listRef(id), { inviteCode: code });
+  return code;
+}
+
+export async function setStores(id: string, stores: string[]): Promise<void> {
+  await updateDoc(listRef(id), { stores });
+}
+
+/** Benennt ein Geschäft in der Liste und in allen Einträgen um (ein Batch). */
+export async function renameStore(id: string, oldName: string, newName: string): Promise<void> {
+  const trimmed = newName.trim();
+  const snap = await getDoc(listRef(id));
+  const stores: string[] = snap.data()?.stores ?? [];
+  const next = stores.map((s) => (s === oldName ? trimmed : s));
+  const batch = writeBatch(db);
+  batch.update(listRef(id), { stores: next });
+  const items = await getDocs(query(collection(db, 'lists', id, 'items'), where('store', '==', oldName)));
+  items.forEach((d) => batch.update(d.ref, trimmed ? { store: trimmed } : { store: deleteField() }));
+  await batch.commit();
+}

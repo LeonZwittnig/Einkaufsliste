@@ -30,3 +30,17 @@ export interface Section {
   title: string | null;
   items: Item[];
 }
+
+export interface ShoppingList {
+  id: string;
+  name: string;
+  emoji: string;
+  color: string;
+  ownerId: string;
+  memberIds: string[];
+  inviteCode: string;
+  stores: string[];
+  products: ProductStats;
+  /** ms */
+  createdAt: number;
+}
