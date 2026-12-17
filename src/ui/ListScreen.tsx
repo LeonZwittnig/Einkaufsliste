@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { clearChecked, deleteItem, restoreItem, setChecked, setStarred, subscribeItems } from '../data/items';
+import { subscribeList } from '../data/lists';
+import { arrangeItems, storesInUse } from '../lib/arrange';
+import { topProducts } from '../lib/products';
+import type { Item, ShoppingList, SortMode } from '../lib/types';
+import { navigate } from '../router';
+import { ItemRow } from './ItemRow';
+import { notifyError } from './notify';
+import { Snackbar } from './Snackbar';
+import { SortMenu } from './SortMenu';
+import { StoreFilter } from './StoreFilter';
+
+interface Props {
+  listId: string;
+  onOpenItem(item: Item | null, prefillProduct?: string): void;
+}
+
+const isSort = (v: unknown): v is SortMode => v === 'order' || v === 'store' || v === 'expiry';
+
+function loadSort(listId: string): SortMode {
+  try {
+    const v = localStorage.getItem(`sort:${listId}`);
+    return isSort(v) ? v : 'order';
+  } catch {
+    return 'order';
+  }
+}
+
+const fail = (e: unknown) => notifyError(undefined, e);
+
+export function ListScreen({ listId, onOpenItem }: Props) {
+  const [list, setList] = useState<ShoppingList | null>(null);
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [sort, setSort] = useState<SortMode>(() => loadSort(listId));
+  const [store, setStore] = useState<string | null>(null);
+  const [doneOpen, setDoneOpen] = useState(false);
+  const [undo, setUndo] = useState<{ item: Item; key: number } | null>(null);
+
+  useEffect(() => {
+    setSort(loadSort(listId));
+    setStore(null);
+    setUndo(null);
+    setList(null);
+    setItems(null);
+  }, [listId]);
+
+  useEffect(
+    () =>
+      subscribeList(listId, (l) => {
+        if (l === null) navigate('#/');
+        else setList(l);
+      }),
+    [listId],
+  );
+  useEffect(() => subscribeItems(listId, setItems), [listId]);
+
+  const changeSort = (m: SortMode) => {
+    setSort(m);
+    try {
+      localStorage.setItem(`sort:${listId}`, m);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const stores = useMemo(() => storesInUse(items ?? []), [items]);
+  // Gewählter Filter verschwunden (z. B. letzter Eintrag erledigt): Filter zurücksetzen.
+  const activeStore = store !== null && stores.includes(store) ? store : null;
+  const arranged = useMemo(() => arrangeItems(items ?? [], sort, activeStore), [items, sort, activeStore]);
+  const quick = useMemo(() => (list ? topProducts(list.products) : []), [list]);
+  const dismissUndo = useCallback(() => setUndo(null), []);
+
+  const doDelete = (item: Item) => {
+    deleteItem(listId, item).catch(fail);
+    setUndo({ item, key: Date.now() });
+  };
+  const doRestore = () => {
+    if (!undo) return;
+    restoreItem(listId, undo.item).catch(fail);
+    setUndo(null);
+  };
+
+  const rowProps = {
+    onOpen: (i: Item) => onOpenItem(i),
+    onToggleChecked: (i: Item) => void setChecked(listId, i.id, !i.checked).catch(fail),
+    onToggleStar: (i: Item) => void setStarred(listId, i.id, !i.starred).catch(fail),
+    onDelete: doDelete,
+  };
+
+  const openCount = arranged.open.reduce((n, s) => n + s.items.length, 0);
+
+  return (
+    <div className="screen list-screen">
+      <header className="topbar">
+        <button className="icon-btn" aria-label="Zurück" onClick={() => navigate('#/')}>
+          ‹
+        </button>
+        <h1>{list?.name ?? ''}</h1>
+        <SortMenu mode={sort} onChange={changeSort} />
+        <button className="icon-btn share-btn" aria-label="Teilen">
+          ⤴
+        </button>
+      </header>
+      <StoreFilter stores={stores} selected={activeStore} onSelect={setStore} />
+
+      <main className="content list-content">
+        {items === null || list === null ? (
+          <div className="spinner" aria-label="Lädt" />
+        ) : (
+          <>
+            {openCount === 0 && arranged.done.length === 0 && (
+              <p className="empty">Die Liste ist leer. Füge unten einen Eintrag hinzu.</p>
+            )}
+            {arranged.open.map((section, idx) =>
+              section.items.length === 0 ? null : (
+                <section key={section.title ?? `s${idx}`}>
+                  {section.title && <h2 className="section-title">{section.title}</h2>}
+                  <div className="card">
+                    {section.items.map((it) => (
+                      <ItemRow key={it.id} item={it} {...rowProps} />
+                    ))}
+                  </div>
+                </section>
+              ),
+            )}
+            {arranged.done.length > 0 && (
+              <section className="done-section">
+                <div className="done-head">
+                  <button
+                    className="done-toggle"
+                    aria-expanded={doneOpen}
+                    onClick={() => setDoneOpen((o) => !o)}
+                  >
+                    {doneOpen ? '▾' : '▸'} Erledigt ({arranged.done.length})
+                  </button>
+                  <button
+                    className="done-clear"
+                    onClick={() => {
+                      if (confirm('Alle erledigten Einträge löschen?')) clearChecked(listId).catch(fail);
+                    }}
+                  >
+                    Erledigte löschen
+                  </button>
+                </div>
+                {doneOpen && (
+                  <div className="card">
+                    {arranged.done.map((it) => (
+                      <ItemRow key={it.id} item={it} {...rowProps} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+          </>
+        )}
+      </main>
+
+      <footer className="list-footer">
+        {quick.length > 0 && (
+          <div className="chips quick-bar" aria-label="Häufig gekauft">
+            {quick.map((name) => (
+              <button key={name} className="chip" onClick={() => onOpenItem(null, name)}>
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+        <button className="add-btn" onClick={() => onOpenItem(null)}>
+          ＋ Eintrag hinzufügen
+        </button>
+      </footer>
+
+      {undo && (
+        <Snackbar
+          key={undo.key}
+          message="Eintrag gelöscht"
+          actionLabel="Rückgängig"
+          onAction={doRestore}
+          onDismiss={dismissUndo}
+        />
+      )}
+    </div>
+  );
+}

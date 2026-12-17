@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './auth';
 import { navigate, useHashRoute } from './router';
 import { ErrorToast } from './ui/notify';
 import { HomeScreen } from './ui/HomeScreen';
+import { ListScreen } from './ui/ListScreen';
 import { LoginScreen } from './ui/LoginScreen';
 
 function Placeholder({ text }: { text: string }) {
@@ -33,7 +34,13 @@ function Routes() {
   if (!user) return <LoginScreen />;
   switch (route.name) {
     case 'list':
-      return <Placeholder text="Liste wird geladen …" />; // Task 7
+      return (
+        <ListScreen
+          key={route.id}
+          listId={route.id}
+          onOpenItem={(item, prefill) => console.info('onOpenItem (Task 8)', item, prefill)}
+        />
+      );
     case 'join':
       return <Placeholder text="Beitreten …" />; // Task 9
     default:
