@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "test:rules": "firebase emulators:exec --only firestore --project demo-einkaufsliste \"vitest run --config vitest.rules.config.ts\"",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "dev:emu": "firebase emulators:exec --only auth,firestore --project demo-einkaufsliste \"vite --mode emulator\""
   },
   "dependencies": {
     "firebase": "^13.5.1",

@@ -1,9 +1,49 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
+import { AuthProvider, useAuth } from './auth';
+import { navigate, useHashRoute } from './router';
+import { HomeScreen } from './ui/HomeScreen';
+import { LoginScreen } from './ui/LoginScreen';
+
+function Placeholder({ text }: { text: string }) {
+  return (
+    <div className="screen">
+      <header className="topbar">
+        <button className="icon-btn" aria-label="Zurück" onClick={() => navigate('#/')}>
+          ‹
+        </button>
+        <h1>{text}</h1>
+      </header>
+    </div>
+  );
+}
+
+function Routes() {
+  const { user, loading } = useAuth();
+  const route = useHashRoute();
+  if (loading) {
+    return (
+      <div className="center">
+        <div className="spinner" aria-label="Lädt" />
+      </div>
+    );
+  }
+  if (!user) return <LoginScreen />;
+  switch (route.name) {
+    case 'list':
+      return <Placeholder text="Liste wird geladen …" />; // Task 7
+    case 'join':
+      return <Placeholder text="Beitreten …" />; // Task 9
+    default:
+      return <HomeScreen />;
+  }
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <h1>Einkaufsliste</h1>
+    <AuthProvider>
+      <Routes />
+    </AuthProvider>
   </StrictMode>,
 );
