@@ -8,6 +8,7 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
@@ -43,10 +44,19 @@ export function subscribeList(id: string, cb: (list: ShoppingList | null) => voi
   );
 }
 
-export async function createList(uid: string, name: string, emoji: string, color: string): Promise<string> {
+/**
+ * Legt die Liste an. Die ID wird lokal erzeugt; das Schreiben läuft im Hintergrund
+ * (offline löst sich das Promise erst bei Verbindung). Fehler meldet `onError`.
+ */
+export function createList(
+  uid: string,
+  name: string,
+  emoji: string,
+  color: string,
+  onError: (e: unknown) => void = (e) => console.warn('createList', e),
+): string {
   const ref = doc(collection(db, 'lists'));
-  const batch = writeBatch(db);
-  batch.set(ref, {
+  setDoc(ref, {
     name: name.trim(),
     emoji,
     color,
@@ -56,8 +66,7 @@ export async function createList(uid: string, name: string, emoji: string, color
     stores: START_STORES,
     products: {},
     createdAt: serverTimestamp(),
-  });
-  await batch.commit();
+  }).catch(onError);
   return ref.id;
 }
 

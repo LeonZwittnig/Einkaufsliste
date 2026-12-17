@@ -21,7 +21,7 @@ interface Props {
   /** Emoji- und Farbauswahl anzeigen (bei „Umbenennen“ nicht) */
   withStyle?: boolean;
   initial?: { name: string; emoji: string; color: string };
-  onSubmit(v: { name: string; emoji: string; color: string }): Promise<void> | void;
+  onSubmit(v: { name: string; emoji: string; color: string }): void;
 }
 
 export function NewListSheet(props: Props) {
@@ -37,20 +37,13 @@ function Form({ initial, withName = true, withStyle = true, submitLabel, onSubmi
   const [name, setName] = useState(initial?.name ?? '');
   const [emoji, setEmoji] = useState(initial?.emoji ?? EMOJIS[0]);
   const [color, setColor] = useState(initial?.color ?? COLORS[0].value);
-  const [busy, setBusy] = useState(false);
   const valid = !withName || name.trim().length > 0;
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!valid || busy) return;
-    setBusy(true);
-    try {
-      await onSubmit({ name: name.trim(), emoji, color });
-      onClose();
-    } catch (err) {
-      console.warn('NewListSheet', err);
-      setBusy(false);
-    }
+    if (!valid) return;
+    onSubmit({ name: name.trim(), emoji, color });
+    onClose();
   };
 
   return (
@@ -98,7 +91,7 @@ function Form({ initial, withName = true, withStyle = true, submitLabel, onSubmi
       </div>
         </>
       )}
-      <button className="btn-primary" type="submit" disabled={!valid || busy}>
+      <button className="btn-primary" type="submit" disabled={!valid}>
         {submitLabel}
       </button>
     </form>

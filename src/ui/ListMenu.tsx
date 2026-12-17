@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { deleteList, leaveList, updateListMeta } from '../data/lists';
 import type { ShoppingList } from '../lib/types';
 import { NewListSheet } from './NewListSheet';
+import { notifyError } from './notify';
 import { Sheet } from './Sheet';
 
 interface Props {
@@ -14,19 +15,13 @@ type Mode = 'menu' | 'rename' | 'style' | 'confirm-delete';
 
 export function ListMenu({ list, uid, onClose }: Props) {
   const [mode, setMode] = useState<Mode>('menu');
-  const [busy, setBusy] = useState(false);
   if (!list) return null;
   const isOwner = list.ownerId === uid;
 
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    try {
-      await fn();
-      onClose();
-    } catch (e) {
-      console.warn('ListMenu', e);
-      setBusy(false);
-    }
+  // Schreibvorgänge nie abwarten (offline lösen sie sich erst bei Verbindung): sofort schließen.
+  const run = (fn: () => Promise<void>) => {
+    fn().catch((e) => notifyError('Speichern fehlgeschlagen', e));
+    onClose();
   };
 
   if (mode === 'rename') {
@@ -37,7 +32,9 @@ export function ListMenu({ list, uid, onClose }: Props) {
         title="Umbenennen"
         submitLabel="Speichern"
         initial={list}
-        onSubmit={async ({ name }) => updateListMeta(list.id, { name })}
+        onSubmit={({ name }) => {
+          updateListMeta(list.id, { name }).catch((e) => notifyError('Speichern fehlgeschlagen', e));
+        }}
         withStyle={false}
         key="rename"
       />
@@ -52,7 +49,9 @@ export function ListMenu({ list, uid, onClose }: Props) {
         submitLabel="Speichern"
         withName={false}
         initial={list}
-        onSubmit={async ({ emoji, color }) => updateListMeta(list.id, { emoji, color })}
+        onSubmit={({ emoji, color }) => {
+          updateListMeta(list.id, { emoji, color }).catch((e) => notifyError('Speichern fehlgeschlagen', e));
+        }}
         key="style"
       />
     );
@@ -75,7 +74,6 @@ export function ListMenu({ list, uid, onClose }: Props) {
           ) : (
             <button
               className="menu-item danger"
-              disabled={busy}
               onClick={() => run(() => leaveList(list.id, uid))}
             >
               Liste entfernen
@@ -87,7 +85,6 @@ export function ListMenu({ list, uid, onClose }: Props) {
           <p>Liste ‚{list.name}' für alle löschen?</p>
           <button
             className="btn-danger"
-            disabled={busy}
             onClick={() => run(() => deleteList(list.id))}
           >
             Löschen

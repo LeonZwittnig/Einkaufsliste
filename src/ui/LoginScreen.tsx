@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { signIn } from '../auth';
+import { errorCode, signIn, useAuth } from '../auth';
 
 export function LoginScreen() {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { error, setError } = useAuth();
   const go = async () => {
     setBusy(true);
-    setError('');
+    setError(null);
     try {
       await signIn();
     } catch (e) {
       console.warn('signIn', e);
-      setError('Anmeldung fehlgeschlagen. Bitte noch einmal versuchen.');
+      setError(errorCode(e));
       setBusy(false);
     }
   };
@@ -22,7 +22,12 @@ export function LoginScreen() {
       <button className="btn-primary" onClick={go} disabled={busy}>
         Mit Google anmelden
       </button>
-      {error && <p className="error">{error}</p>}
+      {error && (
+        <div className="error" role="alert">
+          <p>Anmeldung fehlgeschlagen. Bitte versuche es noch einmal.</p>
+          <p className="error-code">{error}</p>
+        </div>
+      )}
     </main>
   );
 }

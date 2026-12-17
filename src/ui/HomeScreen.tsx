@@ -4,6 +4,7 @@ import { createList, subscribeMyLists } from '../data/lists';
 import { subscribeItems } from '../data/items';
 import { navigate } from '../router';
 import type { ShoppingList } from '../lib/types';
+import { notifyError } from './notify';
 import { ListMenu } from './ListMenu';
 import { NewListSheet } from './NewListSheet';
 import { Sheet } from './Sheet';
@@ -121,8 +122,8 @@ export function HomeScreen() {
         onClose={() => setNewOpen(false)}
         title="Neue Liste"
         submitLabel="Erstellen"
-        onSubmit={async ({ name, emoji, color }) => {
-          const id = await createList(uid, name, emoji, color);
+        onSubmit={({ name, emoji, color }) => {
+          const id = createList(uid, name, emoji, color, (e) => notifyError('Speichern fehlgeschlagen', e));
           navigate(`#/liste/${id}`);
         }}
       />

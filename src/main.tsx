@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { AuthProvider, useAuth } from './auth';
 import { navigate, useHashRoute } from './router';
+import { ErrorToast } from './ui/notify';
 import { HomeScreen } from './ui/HomeScreen';
 import { LoginScreen } from './ui/LoginScreen';
 
@@ -44,6 +45,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
       <Routes />
+      <ErrorToast />
     </AuthProvider>
   </StrictMode>,
 );
