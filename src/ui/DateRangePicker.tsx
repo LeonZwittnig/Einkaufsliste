@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { formatDay, formatRange, monthGrid, parseIso, quickRange, todayIso } from '../lib/dates';
+import { useToday } from '../lib/useToday';
+import { formatDay, formatRange, monthGrid, parseIso, quickRange } from '../lib/dates';
 import { MONTH_NAMES, nextSelection, type RangeSelection } from '../lib/range';
 import type { IsoDate, QuickRangeKind } from '../lib/types';
 import { Sheet } from './Sheet';
@@ -27,7 +28,7 @@ export function DateRangePicker(props: Props) {
 }
 
 function Picker({ from, to, onChange, onClose }: Props) {
-  const today = todayIso();
+  const today = useToday();
   const start = parseIso(from ?? today);
   const [view, setView] = useState({ y: start.getFullYear(), m: start.getMonth() });
   const [sel, setSel] = useState<RangeSelection>(from && to ? { from, to } : {});

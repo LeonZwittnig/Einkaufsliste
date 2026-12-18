@@ -48,7 +48,20 @@ Die Werte stehen später auch unter Zahnrad → „Projekteinstellungen" → „
 9. Prüfe, dass `<projekt-id>.web.app` in der Liste steht.
 10. Wenn sie fehlt: Klicke auf „Domain hinzufügen". Trage sie ein.
 
-## 4. Firestore-Datenbank erstellen
+## 4. Weiterleitungs-URI erlauben
+
+Google muss die Adresse `https://<projekt-id>.web.app/__/auth/handler` kennen. Sonst bricht die Anmeldung mit „Fehler 400: redirect_uri_mismatch" ab.
+
+1. Öffne `https://console.cloud.google.com/apis/credentials?project=<projekt-id>`.
+2. Öffne unter „OAuth 2.0-Client-IDs" den Eintrag „Web client (auto created by Google Service)".
+3. Suche den Abschnitt „Autorisierte Weiterleitungs-URIs".
+4. Klicke auf „URI hinzufügen".
+5. Trage ein: `https://<projekt-id>.web.app/__/auth/handler`
+6. Klicke auf „Speichern".
+
+Die Änderung wirkt nach einigen Minuten.
+
+## 5. Firestore-Datenbank erstellen
 
 1. Klicke links auf „Build" → „Firestore Database".
 2. Klicke auf „Datenbank erstellen".
@@ -59,11 +72,11 @@ Die Werte stehen später auch unter Zahnrad → „Projekteinstellungen" → „
 
 Die Sicherheitsregeln musst du nicht eingeben. Sie kommen aus dem Repository und werden beim Veröffentlichen hochgeladen.
 
-## 5. Hosting
+## 6. Hosting
 
-Du musst nichts klicken. Schritt 2 hat Hosting schon eingerichtet. Die App erscheint beim ersten Veröffentlichen (Schritt 9).
+Du musst nichts klicken. Schritt 2 hat Hosting schon eingerichtet. Die App erscheint beim ersten Veröffentlichen (Schritt 10).
 
-## 6. Dienstkonto-Schlüssel erzeugen
+## 7. Dienstkonto-Schlüssel erzeugen
 
 1. Öffne Zahnrad → „Projekteinstellungen".
 2. Öffne den Tab „Dienstkonten".
@@ -72,11 +85,11 @@ Du musst nichts klicken. Schritt 2 hat Hosting schon eingerichtet. Die App ersch
 5. Klicke auf „Schlüssel generieren".
 6. Der Browser lädt eine JSON-Datei herunter.
 
-> **Warnung:** Die Datei ist geheim. Sie gibt Zugriff auf dein Projekt. Committe sie nie. Sende sie niemandem. Lösche sie nach Schritt 8.
+> **Warnung:** Die Datei ist geheim. Sie gibt Zugriff auf dein Projekt. Committe sie nie. Sende sie niemandem. Lösche sie nach Schritt 9.
 
-## 7. Rolle für das Dienstkonto vergeben
+## 8. Rolle für das Dienstkonto vergeben
 
-Der Schlüssel aus Schritt 6 hat vielleicht zu wenige Rechte. Gib ihm die Rolle „Firebase Admin".
+Der Schlüssel aus Schritt 7 hat vielleicht zu wenige Rechte. Gib ihm die Rolle „Firebase Admin".
 
 1. Öffne `https://console.cloud.google.com/iam-admin/iam?project=<projekt-id>`.
 2. Suche das Konto `firebase-adminsdk-…@<projekt-id>.iam.gserviceaccount.com`.
@@ -85,7 +98,7 @@ Der Schlüssel aus Schritt 6 hat vielleicht zu wenige Rechte. Gib ihm die Rolle 
 5. Wähle „Firebase Admin" (`roles/firebase.admin`).
 6. Klicke auf „Speichern".
 
-## 8. GitHub einrichten
+## 9. GitHub einrichten
 
 Öffne das Repository `LeonZwittnig/Einkaufsliste` auf GitHub.
 
@@ -96,7 +109,7 @@ Der Schlüssel aus Schritt 6 hat vielleicht zu wenige Rechte. Gib ihm die Rolle 
 3. Öffne den Tab „Secrets".
 4. Klicke auf „New repository secret".
 5. Trage bei „Name" ein: `FIREBASE_SERVICE_ACCOUNT`.
-6. Öffne die JSON-Datei aus Schritt 6 in einem Texteditor.
+6. Öffne die JSON-Datei aus Schritt 7 in einem Texteditor.
 7. Kopiere den gesamten Inhalt.
 8. Füge ihn bei „Secret" ein.
 9. Klicke auf „Add secret".
@@ -119,7 +132,7 @@ Der Schlüssel aus Schritt 6 hat vielleicht zu wenige Rechte. Gib ihm die Rolle 
 
 Ersetze `<projekt-id>` durch deine echte Projekt-ID. Beispiel: `einkaufsliste-leon.web.app`.
 
-## 9. Veröffentlichen
+## 10. Veröffentlichen
 
 1. Führe den Code auf dem Zweig `main` zusammen (Merge oder Push).
 2. Öffne auf GitHub den Tab „Actions".
@@ -130,7 +143,7 @@ Ersetze `<projekt-id>` durch deine echte Projekt-ID. Beispiel: `einkaufsliste-le
 
 Ohne neuen Push: Öffne „Actions" → „Deploy" → „Run workflow" → „Run workflow".
 
-## 10. App auf dem Handy
+## 11. App auf dem Handy
 
 **Android (Chrome):**
 
@@ -158,13 +171,25 @@ Die App auf dem Home-Bildschirm hat einen eigenen Speicher. Melde dich darum in 
 3. Wähle „WhatsApp".
 4. Sende den Link an deine Freundin.
 
-## 11. Fehlerbehebung
+**Freundin mit iPhone:**
+
+Ein Link aus WhatsApp öffnet sich in Safari. Er öffnet sich nicht in der App auf dem Home-Bildschirm.
+
+1. Öffne den Link in Safari.
+2. Melde dich mit Google an.
+3. Tippe auf „Hinzufügen".
+4. Öffne danach die App auf dem Home-Bildschirm.
+
+Die Liste ist dort schon da. Sie hängt an ihrem Google-Konto.
+
+## 12. Fehlerbehebung
 
 | Problem | Lösung |
 | --- | --- |
+| „Fehler 400: redirect_uri_mismatch" | Die Weiterleitungs-URI fehlt. Trage sie ein (Schritt 4). Warte einige Minuten. Versuche es dann noch einmal. |
 | Anmeldung schlägt fehl | Prüfe `VITE_FIREBASE_AUTH_DOMAIN`. Der Wert muss `<projekt-id>.web.app` sein. Prüfe die autorisierten Domains (Schritt 3). |
-| Deploy-Job wird übersprungen | Das Secret `FIREBASE_SERVICE_ACCOUNT` fehlt oder ist leer. Lege es an (Schritt 8). |
-| Leere weiße Seite | Eine Variable fehlt. Prüfe alle sechs Variablen (Schritt 8). Starte danach „Run workflow". |
-| Deploy bricht mit „permission denied" oder „403" ab | Prüfe die Rolle in Schritt 7. Die Fehlermeldung nennt die fehlende Berechtigung. |
-| Lauf bricht mit „Variable … fehlt" ab | Lege die genannte Variable an (Schritt 8). Starte „Run workflow". |
+| Deploy-Job wird übersprungen | Das Secret `FIREBASE_SERVICE_ACCOUNT` fehlt oder ist leer. Lege es an (Schritt 9). |
+| Leere weiße Seite | Eine Variable fehlt. Prüfe alle sechs Variablen (Schritt 9). Starte danach „Run workflow". |
+| Deploy bricht mit „permission denied" oder „403" ab | Prüfe die Rolle in Schritt 8. Die Fehlermeldung nennt die fehlende Berechtigung. |
+| Lauf bricht mit „Variable … fehlt" ab | Lege die genannte Variable an (Schritt 9). Starte „Run workflow". |
 | Deploy-Job schlägt fehl | Öffne den Lauf unter „Actions". Lies die rote Meldung. Prüfe `FIREBASE_PROJECT_ID`. |

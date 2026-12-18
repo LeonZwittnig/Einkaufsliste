@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { addItem, updateItem } from '../data/items';
+import { diffItemPatch } from '../lib/itemdiff';
 import { formatRange } from '../lib/dates';
 import { suggestProducts } from '../lib/products';
 import { appendUnit, type Unit } from '../lib/quantity';
@@ -64,8 +65,13 @@ function Form({ list, uid, item, prefillProduct, onClose, onDelete }: Props) {
       validTo: from && to ? to : undefined,
     };
     // Offline-first: nicht auf die Bestätigung des Servers warten.
-    const p = item ? updateItem(list.id, item.id, data) : addItem(list.id, uid, data);
-    p.catch(fail);
+    if (item) {
+      // Nur geänderte Felder senden, damit gleichzeitige Änderungen vom anderen Handy bleiben.
+      const patch = diffItemPatch(item, data);
+      if (Object.keys(patch).length > 0) updateItem(list.id, item.id, patch).catch(fail);
+    } else {
+      addItem(list.id, uid, data).catch(fail);
+    }
     onClose();
   };
 

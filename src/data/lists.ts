@@ -21,6 +21,9 @@ import type { ShoppingList } from '../lib/types';
 import { toList } from './convert';
 import { joinListWith } from './join';
 
+/** Firestore erlaubt 500 Schreibvorgänge pro Batch. */
+const BATCH_LIMIT = 450;
+
 const START_STORES = ['Billa', 'Billa Plus', 'Spar', 'Hofer', 'Lidl', 'Penny', 'Bipa', 'DM'];
 
 const listRef = (id: string) => doc(db, 'lists', id);
@@ -109,17 +112,35 @@ export async function updateListMeta(
   await updateDoc(listRef(id), clean);
 }
 
-/** Löscht alle Einträge und die Liste in einem Batch. */
+/** Löscht alle Einträge (Batches zu höchstens 450) und zuletzt die Liste selbst. */
 export async function deleteList(id: string): Promise<void> {
   const items = await getDocs(collection(db, 'lists', id, 'items'));
-  const batch = writeBatch(db);
-  items.forEach((d) => batch.delete(d.ref));
-  batch.delete(listRef(id));
-  await batch.commit();
+  const refs = items.docs.map((d) => d.ref);
+  // Letzter Batch: Rest der Einträge plus die Liste (höchstens 450 + 1 Schreibvorgänge).
+  const lastStart = Math.floor(Math.max(refs.length - 1, 0) / BATCH_LIMIT) * BATCH_LIMIT;
+  for (let i = 0; i < lastStart; i += BATCH_LIMIT) {
+    const batch = writeBatch(db);
+    refs.slice(i, i + BATCH_LIMIT).forEach((r) => batch.delete(r));
+    await batch.commit();
+  }
+  const last = writeBatch(db);
+  refs.slice(lastStart).forEach((r) => last.delete(r));
+  last.delete(listRef(id));
+  await last.commit();
 }
 
 export async function leaveList(id: string, uid: string): Promise<void> {
   await updateDoc(listRef(id), { memberIds: arrayRemove(uid) });
+}
+
+/** true, wenn der Nutzer die Liste lesen darf und Mitglied ist. Fehler (permission-denied, offline) = false. */
+export async function isMember(id: string, uid: string): Promise<boolean> {
+  try {
+    const snap = await getDoc(listRef(id));
+    return snap.exists() && ((snap.data().memberIds as string[] | undefined)?.includes(uid) ?? false);
+  } catch {
+    return false;
+  }
 }
 
 export const joinList = (id: string, uid: string, code: string): Promise<void> =>

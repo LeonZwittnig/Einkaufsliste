@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { formatRange, startHint, todayIso, validity } from '../lib/dates';
+import { formatRange, startHint, validity } from '../lib/dates';
+import { useToday } from '../lib/useToday';
 import { clampSwipe, formatItemLine, swipeShouldDelete } from '../lib/itemline';
 import type { Item } from '../lib/types';
 
@@ -19,7 +20,7 @@ export function ItemRow({ item, onOpen, onToggleChecked, onToggleStar, onDelete 
   const [dx, setDx] = useState(0);
   const [settling, setSettling] = useState(false);
 
-  const today = todayIso();
+  const today = useToday();
   const v = validity(item.validFrom, item.validTo, today);
   const range = formatRange(item.validFrom, item.validTo);
   const upcoming = v === 'upcoming' && !item.checked;

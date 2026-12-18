@@ -18,6 +18,9 @@ import { productKey } from '../lib/products';
 import type { Item } from '../lib/types';
 import { toItem } from './convert';
 
+/** Firestore erlaubt 500 Schreibvorgänge pro Batch. */
+const BATCH_LIMIT = 450;
+
 const itemsCol = (listId: string) => collection(db, 'lists', listId, 'items');
 const itemRef = (listId: string, id: string) => doc(db, 'lists', listId, 'items', id);
 
@@ -159,7 +162,9 @@ export async function restoreItem(listId: string, item: Item): Promise<void> {
 export async function clearChecked(listId: string): Promise<void> {
   const snap = await getDocs(query(itemsCol(listId), where('checked', '==', true)));
   if (snap.empty) return;
-  const batch = writeBatch(db);
-  snap.forEach((d) => batch.delete(d.ref));
-  await batch.commit();
+  for (let i = 0; i < snap.docs.length; i += BATCH_LIMIT) {
+    const batch = writeBatch(db);
+    snap.docs.slice(i, i + BATCH_LIMIT).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
 }

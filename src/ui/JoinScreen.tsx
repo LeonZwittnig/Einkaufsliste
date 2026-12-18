@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../auth';
-import { joinList } from '../data/lists';
+import { isMember, joinList } from '../data/lists';
 import { joinErrorMessage } from '../lib/joinError';
 import { navigate } from '../router';
 
@@ -9,11 +9,25 @@ interface Props {
   code: string;
 }
 
-type State = { kind: 'ask' } | { kind: 'busy' } | { kind: 'error'; message: string; retry: boolean };
+type State = { kind: 'check' } | { kind: 'ask' } | { kind: 'busy' } | { kind: 'error'; message: string; retry: boolean };
 
 export function JoinScreen({ listId, code }: Props) {
   const { user } = useAuth();
-  const [state, setState] = useState<State>({ kind: 'ask' });
+  const [state, setState] = useState<State>({ kind: 'check' });
+
+  // Bereits Mitglied (auch Ersteller): direkt zur Liste. Sonst die Frage zeigen.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    void isMember(listId, user.uid).then((member) => {
+      if (cancelled) return;
+      if (member) navigate(`#/liste/${listId}`);
+      else setState({ kind: 'ask' });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [listId, user?.uid]);
 
   const join = async () => {
     if (!user) return;
@@ -30,6 +44,7 @@ export function JoinScreen({ listId, code }: Props) {
   return (
     <main className="login join">
       <div className="login-logo">🛒</div>
+      {state.kind === 'check' && <div className="spinner" aria-hidden="true" />}
       {state.kind === 'ask' && (
         <>
           <h1>Geteilte Einkaufsliste hinzufügen?</h1>

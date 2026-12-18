@@ -7,6 +7,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Firebase-Anmeldeseiten (/__/auth/…) dürfen nie vom Service Worker beantwortet werden.
+      workbox: { navigateFallbackDenylist: [/^\/__\//] },
       includeAssets: ['icons/apple-touch-icon.png'],
       manifest: {
         name: 'Einkaufsliste',
