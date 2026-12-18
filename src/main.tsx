@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { AuthProvider, useAuth } from './auth';
 import { useHashRoute } from './router';
+import { initTheme } from './lib/theme';
 import { ErrorToast } from './ui/notify';
 import { HomeScreen } from './ui/HomeScreen';
 import { JoinScreen } from './ui/JoinScreen';
@@ -29,6 +30,8 @@ function Routes() {
       return <HomeScreen />;
   }
 }
+
+initTheme();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

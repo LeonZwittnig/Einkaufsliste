@@ -8,6 +8,7 @@ import { notifyError } from './notify';
 import { ListMenu } from './ListMenu';
 import { NewListSheet } from './NewListSheet';
 import { Sheet } from './Sheet';
+import { ThemeSheet } from './ThemeSheet';
 
 function useOpenCount(listId: string): number | null {
   const [count, setCount] = useState<number | null>(null);
@@ -80,14 +81,15 @@ export function HomeScreen() {
   const [menuId, setMenuId] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
 
   useEffect(() => subscribeMyLists(uid, setLists), [uid]);
   const menuList = lists?.find((l) => l.id === menuId) ?? null;
 
   return (
     <div className="screen">
-      <header className="topbar">
-        <h1>Einkaufslisten</h1>
+      <header className="topbar home-topbar">
+        <h1 className="home-title">Einkaufslisten</h1>
         <button className="avatar-btn" aria-label="Konto" onClick={() => setAccountOpen(true)}>
           {user?.photoURL ? (
             <img src={user.photoURL} alt="" referrerPolicy="no-referrer" />
@@ -103,7 +105,7 @@ export function HomeScreen() {
         ) : lists.length === 0 ? (
           <p className="empty">Noch keine Liste. Lege unten eine an.</p>
         ) : (
-          <div className="card list-card">
+          <div className="list-card">
             {lists.map((l) => (
               <ListRow key={l.id} list={l} onMenu={() => setMenuId(l.id)} />
             ))}
@@ -133,6 +135,15 @@ export function HomeScreen() {
           <p className="account-name">{user?.displayName ?? user?.email ?? 'Angemeldet'}</p>
           <button
             className="btn-secondary"
+            onClick={() => {
+              setAccountOpen(false);
+              setThemeOpen(true);
+            }}
+          >
+            Farbe und Design
+          </button>
+          <button
+            className="btn-secondary"
             onClick={async () => {
               setAccountOpen(false);
               await signOut();
@@ -142,6 +153,7 @@ export function HomeScreen() {
           </button>
         </div>
       </Sheet>
+      <ThemeSheet open={themeOpen} onClose={() => setThemeOpen(false)} />
     </div>
   );
 }

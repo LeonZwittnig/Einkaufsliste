@@ -14,6 +14,8 @@ import { Snackbar } from './Snackbar';
 import { Sheet } from './Sheet';
 import { SortMenu } from './SortMenu';
 import { StoreFilter } from './StoreFilter';
+import { ThemeSheet } from './ThemeSheet';
+import { IconBack, IconChevron, IconMore, IconPeople, IconPlus } from './icons';
 
 interface Props {
   listId: string;
@@ -34,8 +36,8 @@ const fail = (e: unknown) => notifyError(undefined, e);
 
 export function ListScreen({ listId }: Props) {
   const { user } = useAuth();
-  const [sheet, setSheet] = useState<{ item: Item | null; prefill?: string } | null>(null);
-  const onOpenItem = (item: Item | null, prefill?: string) => setSheet({ item, prefill });
+  const [sheet, setSheet] = useState<{ item: Item | null } | null>(null);
+  const onOpenItem = (item: Item | null) => setSheet({ item });
   const [list, setList] = useState<ShoppingList | null>(null);
   const [items, setItems] = useState<Item[] | null>(null);
   const [sort, setSort] = useState<SortMode>(() => loadSort(listId));
@@ -44,6 +46,7 @@ export function ListScreen({ listId }: Props) {
   const [undo, setUndo] = useState<{ item: Item; key: number } | null>(null);
   const [info, setInfo] = useState<{ text: string; key: number } | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
@@ -156,19 +159,26 @@ export function ListScreen({ listId }: Props) {
     <div className="screen list-screen">
       <header className="topbar">
         <button className="icon-btn" aria-label="Zurück" onClick={() => navigate('#/')}>
-          ‹
+          <IconBack />
         </button>
-        <h1>{list?.name ?? ''}</h1>
-        <SortMenu mode={sort} onChange={changeSort} />
+        <span className="topbar-spacer" />
         <button className="icon-btn share-btn" aria-label="Teilen" disabled={!list} onClick={() => void share()}>
-          ⤴
+          <IconPeople />
+          {list && list.memberIds.length > 1 && <span className="member-count">{list.memberIds.length}</span>}
         </button>
-        {isOwner && (
-          <button className="icon-btn more-btn" aria-label="Mehr" onClick={() => setMoreOpen(true)}>
-            ⋯
-          </button>
-        )}
+        <SortMenu mode={sort} onChange={changeSort} />
+        <button className="icon-btn" aria-label="Mehr" onClick={() => setMoreOpen(true)}>
+          <IconMore />
+        </button>
       </header>
+      <h1 className="list-title">
+        {list && (
+          <span className="list-title-emoji" aria-hidden="true">
+            {list.emoji}
+          </span>
+        )}
+        {list?.name ?? ''}
+      </h1>
       <StoreFilter stores={stores} selected={activeStore} onSelect={setStore} />
 
       <main className="content list-content">
@@ -184,13 +194,13 @@ export function ListScreen({ listId }: Props) {
         ) : (
           <>
             {openCount === 0 && arranged.done.length === 0 && (
-              <p className="empty">Die Liste ist leer. Füge unten einen Eintrag hinzu.</p>
+              <p className="empty">Die Liste ist leer. Tippe auf ＋, um einen Eintrag hinzuzufügen.</p>
             )}
             {arranged.open.map((section, idx) =>
               section.items.length === 0 ? null : (
                 <section key={section.title ?? `s${idx}`}>
                   {section.title && <h2 className="section-title">{section.title}</h2>}
-                  <div className="card">
+                  <div className="item-list">
                     {section.items.map((it) => (
                       <ItemRow key={it.id} item={it} {...rowProps} />
                     ))}
@@ -204,9 +214,11 @@ export function ListScreen({ listId }: Props) {
                   <button
                     className="done-toggle"
                     aria-expanded={doneOpen}
+                    aria-label={`Erledigt (${arranged.done.length})`}
                     onClick={() => setDoneOpen((o) => !o)}
                   >
-                    {doneOpen ? '▾' : '▸'} Erledigt ({arranged.done.length})
+                    <IconChevron open={doneOpen} />
+                    Erledigt <span className="done-count">{arranged.done.length}</span>
                   </button>
                   <button
                     className="done-clear"
@@ -218,7 +230,7 @@ export function ListScreen({ listId }: Props) {
                   </button>
                 </div>
                 {doneOpen && (
-                  <div className="card">
+                  <div className="item-list">
                     {arranged.done.map((it) => (
                       <ItemRow key={it.id} item={it} {...rowProps} />
                     ))}
@@ -230,20 +242,11 @@ export function ListScreen({ listId }: Props) {
         )}
       </main>
 
-      <footer className="list-footer">
-        {quick.length > 0 && (
-          <div className="chips quick-bar" aria-label="Häufig gekauft">
-            {quick.map((name) => (
-              <button key={name} className="chip" onClick={() => onOpenItem(null, name)}>
-                {name}
-              </button>
-            ))}
-          </div>
-        )}
-        <button className="add-btn" onClick={() => onOpenItem(null)}>
-          ＋ Eintrag hinzufügen
+      {list && (
+        <button className="fab" aria-label="Eintrag hinzufügen" onClick={() => onOpenItem(null)}>
+          <IconPlus />
         </button>
-      </footer>
+      )}
 
       {sheet && list && user && (
         <ItemSheet
@@ -251,7 +254,7 @@ export function ListScreen({ listId }: Props) {
           list={list}
           uid={user.uid}
           item={sheet.item}
-          prefillProduct={sheet.prefill}
+          quick={quick}
           onClose={() => setSheet(null)}
           onDelete={(i) => void doDelete(i).catch(() => undefined)}
         />
@@ -259,11 +262,23 @@ export function ListScreen({ listId }: Props) {
 
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Liste">
         <div className="menu">
-          <button className="menu-item" onClick={renew}>
-            Link erneuern
+          <button
+            className="menu-item"
+            onClick={() => {
+              setMoreOpen(false);
+              setThemeOpen(true);
+            }}
+          >
+            Farbe und Design
           </button>
+          {isOwner && (
+            <button className="menu-item" onClick={renew}>
+              Link erneuern
+            </button>
+          )}
         </div>
       </Sheet>
+      <ThemeSheet open={themeOpen} onClose={() => setThemeOpen(false)} />
 
       {info && !undo && <Snackbar key={info.key} message={info.text} onDismiss={dismissInfo} />}
 
