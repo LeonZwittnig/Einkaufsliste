@@ -94,6 +94,8 @@ test('Vorschlag und Häufig-gekauft-Chip füllen nur das Produkt', async ({ page
   await expect(page.locator('#f-product')).toHaveValue('Avocado');
   await page.getByRole('button', { name: 'Schließen' }).click();
 
+  // Häufig gekaufte Produkte stehen im Formular, das der Plus-Knopf öffnet.
+  await page.getByRole('button', { name: /Eintrag hinzufügen/ }).click();
   const chip = page.getByLabel('Häufig gekauft').getByRole('button', { name: 'Avocado' });
   await expect(chip).toBeVisible();
   await chip.click();
@@ -108,10 +110,24 @@ test('Produkt mit Punkt zweimal anlegen ergibt Chip ohne Fehler', async ({ page 
   page.on('pageerror', (e) => errors.push(e.message));
   await addItem(page, '1.5 l Milch');
   await addItem(page, '1.5 l Milch');
+  await page.getByRole('button', { name: /Eintrag hinzufügen/ }).click();
   await expect(page.getByLabel('Häufig gekauft').getByRole('button', { name: '1.5 l Milch' })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByText(/fehlgeschlagen/)).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('Farbauswahl ändert die Akzentfarbe und bleibt nach Neuladen', async ({ page }) => {
+  await page.getByRole('button', { name: 'Mehr' }).click();
+  await page.getByRole('button', { name: 'Farbe und Design' }).click();
+  await page.getByRole('radio', { name: 'Aqua Splash' }).click();
+  await page.getByRole('radio', { name: 'Dunkel' }).click();
+  const accent = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'));
+  expect(await accent()).toBe('#3fbfb0');
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Eintrag hinzufügen/ })).toBeVisible();
+  expect(await accent()).toBe('#3fbfb0');
+  expect(await page.evaluate(() => document.documentElement.dataset.mode)).toBe('dark');
 });
 
 test('Untere Schaltfläche eines normalen Sheets endet über dem Bildschirmrand', async ({ page }) => {

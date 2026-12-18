@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { SortMode } from '../lib/types';
+import { IconSort } from './icons';
 import { Sheet } from './Sheet';
 
 export const SORT_LABELS: Record<SortMode, string> = {
@@ -17,8 +18,8 @@ export function SortMenu({ mode, onChange }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="sort-btn" aria-label="Sortierung" onClick={() => setOpen(true)}>
-        Sortierung ▾
+      <button className="icon-btn" aria-label="Sortierung" title={SORT_LABELS[mode]} onClick={() => setOpen(true)}>
+        <IconSort />
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Sortierung">
         <div className="menu" role="radiogroup" aria-label="Sortierung">

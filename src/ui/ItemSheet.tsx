@@ -17,6 +17,8 @@ interface Props {
   /** null = neuer Eintrag */
   item: Item | null;
   prefillProduct?: string;
+  /** Häufig gekaufte Produkte als Schnellwahl (nur bei neuem Eintrag) */
+  quick?: string[];
   onClose(): void;
   onDelete(item: Item): void;
 }
@@ -34,7 +36,7 @@ export function ItemSheet(props: Props) {
   );
 }
 
-function Form({ list, uid, item, prefillProduct, onClose, onDelete }: Props) {
+function Form({ list, uid, item, prefillProduct, quick = [], onClose, onDelete }: Props) {
   const [store, setStore] = useState(item?.store ?? '');
   const [quantity, setQuantity] = useState(item?.quantity ?? '');
   const [product, setProduct] = useState(item?.product ?? prefillProduct ?? '');
@@ -78,6 +80,23 @@ function Form({ list, uid, item, prefillProduct, onClose, onDelete }: Props) {
   return (
     <>
       <form onSubmit={submit} className="form item-form">
+        {!item && quick.length > 0 && (
+          <div className="chips quick-bar" aria-label="Häufig gekauft">
+            {quick.map((name) => (
+              <button
+                key={name}
+                type="button"
+                className={'chip' + (name === trimmed ? ' active' : '')}
+                onClick={() => {
+                  setProduct(name);
+                  setShowSuggest(false);
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
         <label className="field">
           <span className="field-label">Geschäft</span>
           <select

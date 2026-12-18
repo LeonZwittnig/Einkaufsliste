@@ -1,15 +1,9 @@
 import { useState } from 'react';
+import { ACCENTS } from '../lib/theme';
 import { Sheet } from './Sheet';
 
 export const EMOJIS = ['🛒', '🏠', '🎉', '🥦', '🧴', '🍷', '🎄', '🐶'];
-export const COLORS: { name: string; value: string }[] = [
-  { name: 'Blau', value: '#2563eb' },
-  { name: 'Grün', value: '#16a34a' },
-  { name: 'Orange', value: '#ea580c' },
-  { name: 'Rot', value: '#dc2626' },
-  { name: 'Lila', value: '#7c3aed' },
-  { name: 'Grau', value: '#6b7280' },
-];
+export const COLORS: { name: string; value: string }[] = ACCENTS.map(({ name, value }) => ({ name, value }));
 
 interface Props {
   open: boolean;

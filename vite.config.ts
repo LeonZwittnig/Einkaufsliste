@@ -15,8 +15,8 @@ export default defineConfig({
         short_name: 'Einkauf',
         lang: 'de',
         display: 'standalone',
-        background_color: '#f7f3ea',
-        theme_color: '#2563eb',
+        background_color: '#0b0b0b',
+        theme_color: '#0b0b0b',
         start_url: './',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },

@@ -3,6 +3,7 @@ import { formatRange, startHint, validity } from '../lib/dates';
 import { useToday } from '../lib/useToday';
 import { clampSwipe, formatItemLine, swipeShouldDelete } from '../lib/itemline';
 import type { Item } from '../lib/types';
+import { IconCheck, IconStar } from './icons';
 
 interface Props {
   item: Item;
@@ -101,7 +102,7 @@ export function ItemRow({ item, onOpen, onToggleChecked, onToggleStar, onDelete 
             onToggleChecked(item);
           }}
         >
-          <span className="check-circle">{item.checked ? '✓' : ''}</span>
+          <span className="check-circle">{item.checked && <IconCheck />}</span>
         </button>
         <div className="item-text">
           <div className="item-main">{formatItemLine(item)}</div>
@@ -121,7 +122,7 @@ export function ItemRow({ item, onOpen, onToggleChecked, onToggleStar, onDelete 
             onToggleStar(item);
           }}
         >
-          {item.starred ? '★' : '☆'}
+          <IconStar filled={item.starred} />
         </button>
       </div>
     </div>
